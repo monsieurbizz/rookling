@@ -90,7 +90,7 @@ G('Playing a game', 'opening', 'How to start', 'Three simple goals', [
   { fen: 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4', text: 'Second goal: bring out your knights and bishops. Try not to move the same piece twice early on, and keep the queen at home at first, because she is easily chased.' },
   { fen: 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4', accept: ['e1g1'], text: 'Third goal: get your king safe. Castle now.' }]);
 G('Playing a game', 'thinking', 'How to think', 'A routine for every move', [
-  { fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', text: 'Before each move, ask three questions:\n• What is my opponent threatening?\n• Do I have a check, a capture or a threat?\n• After my move, can anything of mine be taken?' },
+  { fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', text: 'Before each move, ask three questions:\n• What is my opponent threatening?\n• Do I have a check, a capture or a threat?\n• After my move, can anything of mine be taken?\nTo help with the first one, tap any of your opponent\'s pieces to see where it could go.' },
   { fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', mate: true, text: 'Try it here. Look at your checks and captures. One of them ends the game.' }]);
 G('Playing a game', 'endgame', 'Finishing the game', 'King and rook', [
   { fen: '4k3/8/4K3/8/8/8/8/7R w - - 0 1', text: 'With a king and rook against a lone king, push him to the edge. Use your king to guard the squares in front of him, then check along the edge.' },
@@ -114,6 +114,8 @@ const GLOSSARY = {
   'quiet move': ['Quiet move', 'A strong move that is not a check, a capture or a direct threat.'],
   'back rank': ['Back rank', 'The row where a side starts its pieces. A king stuck there behind his own pawns can be checkmated by a rook or queen.'],
   'en passant': ['En passant', 'A special pawn capture, allowed only right after an enemy pawn moves two squares and lands beside yours.'],
+  'move codes': ['Move codes', 'A short way to write moves. N is knight, B bishop, R rook, Q queen and K king. A pawn has no letter. x means takes, + is check and # is checkmate. So Nxf6 means the knight takes on f6.'],
+  'material': ['Material', 'The total value of the pieces a side has left. Winning material means taking more than you give up.'],
   'checks, captures, threats': ['Checks, captures, threats', 'Look at these moves first. They force your opponent to react, so they are the easiest to calculate and often the strongest.']
 };
 

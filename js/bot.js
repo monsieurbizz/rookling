@@ -8,13 +8,15 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 const BOTS = [
   { id: 'adapt', name: 'Echo', pc: 'wK', sub: 'Adapts to you while you play' },
-  { id: 'pip', name: 'Pip', pc: 'bP', lvl: 2, sub: 'Just learning. Leaves pieces unprotected' },
-  { id: 'nell', name: 'Nell', pc: 'bN', lvl: 9, sub: 'Easy. Sees simple captures' },
-  { id: 'otto', name: 'Otto', pc: 'bB', lvl: 18, sub: 'Casual. Makes a mistake now and then' },
-  { id: 'vera', name: 'Vera', pc: 'bR', lvl: 32, sub: 'Solid. Punishes loose pieces' },
-  { id: 'bruno', name: 'Bruno', pc: 'bQ', lvl: 44, sub: 'Strong. Few mistakes' },
-  { id: 'magda', name: 'Magda', pc: 'bK', lvl: 100, sub: 'The hardest. Full engine strength' }];
+  { id: 'pip', name: 'Pip', pc: 'bP', lvl: 2, rating: 350, sub: 'Just learning. Leaves pieces unprotected' },
+  { id: 'nell', name: 'Nell', pc: 'bN', lvl: 9, rating: 450, sub: 'Easy. Sees simple captures' },
+  { id: 'otto', name: 'Otto', pc: 'bB', lvl: 18, rating: 680, sub: 'Casual. Makes a mistake now and then' },
+  { id: 'vera', name: 'Vera', pc: 'bR', lvl: 32, rating: 880, sub: 'Solid. Punishes loose pieces' },
+  { id: 'bruno', name: 'Bruno', pc: 'bQ', lvl: 44, rating: 1350, sub: 'Strong. Few mistakes' },
+  { id: 'magda', name: 'Magda', pc: 'bK', lvl: 100, rating: 1800, sub: 'The hardest. Full engine strength' }];
 
+/* Rough strength on the same scale as the player's rating. Echo's follows its current level. */
+const ratingOf = (b, echo) => b.rating || clamp(300 + 16 * (echo || 0), 200, 1700);
 const startLevel = rating => clamp(Math.round((rating - 300) / 16), 4, 80);
 /* Adaptive strength for this move. v is the bot's own view of the game in centipawns.
    Clearly ahead: it relaxes, so there is a way back. Clearly behind: it tries harder, so a win is earned. */
@@ -77,6 +79,6 @@ function over(pos) {
   if (pos.st.filter(s => s[5] === pos.ha && s[6] === pos.hb).length >= 2) return { result: 'draw', why: 'The same position came up three times.' };
   return null;
 }
-const api = { BOTS, startLevel, adaptive, afterGame, pick, review, bestMove, replay, over };
+const api = { BOTS, ratingOf, startLevel, adaptive, afterGame, pick, review, bestMove, replay, over };
 if (node) module.exports = api; else root.Bot = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -2,10 +2,10 @@
 (function (root) {
 'use strict';
 const KEY = 'chess-trainer';
-const DEF = { v: 1, started: false, rating: 400, peak: 400, played: 0, hist: [], days: {}, themes: {}, lessons: {}, review: [], seen: [], queue: [], first: 0, solved: 0, game: null, echo: null, bots: {}, lost: 0, coach: true, novice: false, cur: null, games: [], prof: [], level: 0,
-  set: { pieces: 'plum', board: 'slate', music: 50, sfx: 70, speech: 100, track: 'mix', vibrate: true, source: 'mix', narrate: false, voice: 'coach', deviceVoice: '', speed: 1, text: 'normal', confirm: false, rated: true } };
+const DEF = { v: 1, started: false, rating: 400, peak: 400, played: 0, hist: [], days: {}, themes: {}, lessons: {}, review: [], seen: [], queue: [], first: 0, solved: 0, game: null, echo: null, bots: {}, lost: 0, coach: true, novice: false, cur: null, games: [], prof: [], level: 0, peeked: false,
+  set: { pieces: 'plum', board: 'slate', music: 50, sfx: 70, speech: 100, track: 'mix', vibrate: true, source: 'mix', narrate: false, natural: true, voice: 'coach', deviceVoice: '', speed: 1, text: 'normal', confirm: false, rated: true } };
 const PIECES = ['plum', 'espresso', 'charcoal', 'forest', 'rhosgfx', 'chessnut', 'celtic', 'fantasy', 'orbital', 'googly', 'ducks', 'snacks'];
-const CHOICES = { pieces: PIECES, board: ['slate', 'wood', 'green', 'ice'], source: ['mix', 'real', 'gen'], track: ['mix', 'lofi', 'snow', 'tide', 'aug'], voice: ['coach', 'rookling', 'professor', 'queen', 'knight', 'giant'], text: ['normal', 'large', 'huge'] };
+const CHOICES = { pieces: PIECES, board: ['slate', 'wood', 'green', 'ice'], source: ['mix', 'real', 'gen'], track: ['mix', 'lofi', 'snow', 'tide', 'aug'], voice: ['coach', 'rookling', 'professor', 'queen', 'knight', 'giant', 'granny'], text: ['normal', 'large', 'huge'] };
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x), num = (x, lo, hi, d) => Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d;
 const GAPS = [1, 3, 7, 16, 35], midnight = n => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d.getTime(); };
 const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
@@ -32,7 +32,7 @@ function goodGame(g, over) {
 function goodProf(g) {
   if (!isObj(g) || !isObj(g.tags) || ![g.c, g.ph, g.kinds, g.slips, g.best, g.moves].every(Array.isArray) || !goodGame({ bot: g.bot, moves: g.moves })) return null;
   const N = x => num(x, -1e5, 1e5, 0), spot = l => l.filter(s => isObj(s) && +s.i < g.moves.length && +s.i >= 0).slice(0, 3).map(s => ({ t: String(s.t || ''), k: String(s.k || ''), u: String(s.u || ''), i: +s.i, s: N(s.s), loss: N(s.loss) }));
-  const o = { id: num(g.id, 0, 9e12, 0), bot: g.bot, you: g.you === -1 ? -1 : 1, res: String(g.res), op: String(g.op || ''), tags: {}, c: [0, 1, 2, 3].map(i => N(g.c[i])), ph: [0, 1, 2].map(i => Array.isArray(g.ph[i]) ? [N(g.ph[i][0]), num(g.ph[i][1], 0, 1e6, 0)] : [0, 0]), kinds: g.kinds.map(String).slice(0, 3), slips: spot(g.slips), best: spot(g.best), moves: g.moves };
+  const o = { ver: g.ver === 2 ? 2 : 1, id: num(g.id, 0, 9e12, 0), bot: g.bot, you: g.you === -1 ? -1 : 1, res: String(g.res), op: String(g.op || ''), tags: {}, c: [0, 1, 2, 3].map(i => N(g.c[i])), ph: [0, 1, 2].map(i => Array.isArray(g.ph[i]) ? [N(g.ph[i][0]), num(g.ph[i][1], 0, 1e6, 0)] : [0, 0]), kinds: g.kinds.map(String).slice(0, 3), slips: spot(g.slips), best: spot(g.best), moves: g.moves };
   for (const k of ['n', 'castle', 'queen', 'dev', 'chk', 'cap', 'trade', 'fwd', 'low', 'high']) o[k] = N(g[k]);
   for (const k in g.tags) if (/^\w+$/.test(k)) o.tags[k] = N(g.tags[k]);
   return o;
@@ -41,7 +41,7 @@ function goodProf(g) {
 function clean(d) {
   const o = JSON.parse(JSON.stringify(DEF)); if (!isObj(d)) return o;
   const arr = k => Array.isArray(d[k]) ? d[k] : [], obj = k => isObj(d[k]) ? d[k] : {};
-  for (const k of ['started', 'coach', 'novice']) if (typeof d[k] === 'boolean') o[k] = d[k];
+  for (const k of ['started', 'coach', 'novice', 'peeked']) if (typeof d[k] === 'boolean') o[k] = d[k];
   o.rating = Math.round(num(d.rating, 100, 3500, 400)); o.peak = Math.max(o.rating, Math.round(num(d.peak, 100, 3500, 400)));
   for (const k of ['played', 'solved', 'first', 'lost']) o[k] = Math.round(num(d[k], 0, 1e7, 0));
   o.first = Math.min(o.first, o.solved); o.echo = Number.isFinite(d.echo) ? num(d.echo, -100, 100, 0) : null;
@@ -54,7 +54,10 @@ function clean(d) {
   o.seen = arr('seen').filter(x => typeof x === 'string').slice(-6000); o.queue = arr('queue').slice(0, 24).map(goodPuzzle).filter(Boolean);
   if (isObj(d.cur)) { const p = goodPuzzle(d.cur.p); if (p) o.cur = { p, hints: Math.round(num(d.cur.hints, 0, 3, 0)), scored: !!d.cur.scored, delta: Math.round(num(d.cur.delta, -100, 100, 0)) }; }
   o.game = goodGame(d.game); o.games = arr('games').slice(0, 10).map(g => goodGame(g, true)).filter(Boolean);
-  o.prof = arr('prof').slice(0, 60).map(goodProf).filter(Boolean); o.level = num(d.level, 0, 3500, 0);
+  o.prof = arr('prof').slice(0, 60).map(goodProf).filter(Boolean);
+  // Readings made before version 1.6 praised some moves wrongly: read those games again, or drop the praise if the game is no longer here.
+  const kept = new Set((Array.isArray(o.games) ? o.games : []).map(g => g && g.when)); o.prof = o.prof.filter(p => p.ver === 2 || !kept.has(p.id)); for (const p of o.prof) if (p.ver !== 2) { p.tags = {}; p.best = []; }
+  o.level = num(d.level, 0, 3500, 0);
   const t = obj('set');
   for (const k in DEF.set) if (typeof t[k] === typeof DEF.set[k] && (!CHOICES[k] || CHOICES[k].includes(t[k]))) o.set[k] = t[k];
   if (t.pieces === 'staunty') o.set.pieces = 'celtic'; if (t.pieces === 'maestro') o.set.pieces = 'chessnut'; // sets that were replaced
@@ -111,10 +114,11 @@ function fromQueue(target, theme) {
   S.queue.splice(S.queue.indexOf(p), 1); save();
   return p;
 }
-function next(mode, theme) {
+const near = p => Math.abs(p.rating - level()) < 300;
+function next(mode, theme, any) {
   const target = level() - 60 + (Math.random() + Math.random() - 1) * 140, src = S.set.source;
   let p = null;
-  if (mode === 'endless') return fromQueue(target);
+  if (mode === 'endless') return any || S.queue.some(near) ? fromQueue(target) : null;
   if (mode === 'theme') return fromPack(target, theme) || fromQueue(target, theme);
   if (src === 'gen' || (src === 'mix' && Math.random() < .25 && S.queue.some(q => Math.abs(q.rating - target) < 220))) p = fromQueue(target);
   return p || (src === 'gen' ? null : fromPack(target)) || fromQueue(target);
@@ -129,6 +133,20 @@ function eloDelta(puzzle, score, clean) {
   return level() + d < 100 ? 100 - level() : d;
 }
 const HINT_SCORE = [1, .75, .55, .35];
+/* What a finished bot game is worth. Help (hints and moves taken back) makes a win count for less, but a win never costs points. */
+function gameDelta(opp, res, help) {
+  const exp = 1 / (1 + Math.pow(10, (opp - level()) / 400)), k = S.played < 20 ? 40 : S.played < 80 ? 28 : 20;
+  let d = Math.round(k * ((res === 'win' ? Math.max(.6, 1 - .1 * help) : res === 'draw' ? .5 : 0) - exp));
+  if (res === 'win') d = Math.max(d, help ? 0 : 1);
+  return Math.max(100, Math.min(3500, level() + d)) - level();
+}
+function recordGame(opp, res, help) {
+  const d = gameDelta(opp, res, help);
+  if (!S.set.rated) { S.level = level() + d; save(); return 0; }
+  S.rating += d; S.played++; S.peak = Math.max(S.peak, S.rating);
+  S.hist.push([Date.now(), S.rating]); if (S.hist.length > 400) S.hist.splice(0, S.hist.length - 400);
+  save(); return d;
+}
 /* Called once per puzzle, at the first mistake, when giving up, or on a clean solve. */
 function record(p, ok, hints, mode) {
   let d = 0;
@@ -180,6 +198,6 @@ function restore(d) { const set = S.set; Object.assign(S, clean(d)); for (const 
 /* Another tab saved something: use it, instead of writing over it later. */
 if (root.addEventListener) root.addEventListener('storage', e => { if (e.key === KEY && e.newValue) try { Object.assign(S, clean(JSON.parse(e.newValue))); if (root.onOtherTab) root.onOtherTab(); } catch (x) { /* ignore */ } });
 
-root.Store = { level, exportCode, readCode, restore, S, save, streak, day, back, loadPack, packSize: () => pack.length, addGenerated, next, record, due,
+root.Store = { near, gameDelta, recordGame, level, exportCode, readCode, restore, S, save, streak, day, back, loadPack, packSize: () => pack.length, addGenerated, next, record, due,
   reset() { gone = true; localStorage.removeItem(KEY); location.hash = ''; location.reload(); } };
 })(self);

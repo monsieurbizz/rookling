@@ -44,7 +44,7 @@ let waiting = null;
 function pump() { if (genW) genW.postMessage({ on: S.started && !document.hidden && !location.hash.startsWith('#game') && (S.queue.length < 16 || !!waiting), min: St.level() - 350 }); }
 const fresh = () => { if (self.appReady && !document.hidden && sheet.hidden && (location.hash.slice(1) || 'home') === 'home') route(); };
 document.addEventListener('visibilitychange', () => { pump(); fresh(); }); // a new day may have started
-self.onOtherTab = () => fresh();
+self.onOtherTab = () => { self.Sound.sync(); fresh(); };
 /* If the background worker is missing or fails, the same work is done here instead, so no screen is left waiting. */
 let own;
 function local(d) {
@@ -73,11 +73,18 @@ function openSheet(title, body, btns) {
 let opener = null;
 const closeSheet = () => { if (sheet.hidden) return; sheet.hidden = true; if (opener && opener.isConnected && opener !== document.body) opener.focus({ preventScroll: true }); opener = null; };
 /* A short remark above the coach's text, replaced by the next one. */
-const note = t => { const p = $('.panel'); if (!p) return; const o = $('.note', p); if (o) o.remove(); const n = document.createElement('p'); n.className = 'note'; n.innerHTML = rich(t); p.prepend(n); p.scrollTop = 0; };
+const note = t => { const p = $('.panel'); if (!p) return; const o = $('.note', p); if (o) o.remove(); if (!t) return; const n = document.createElement('p'); n.className = 'note'; n.innerHTML = rich(t); p.prepend(n); p.scrollTop = 0; };
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !sheet.hidden) closeSheet();
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('a[data-term]')) { e.preventDefault(); e.target.click(); }
 });
+/* A quick double tap must not press the button that has just replaced the first one. */
+let tapped = null;
+document.addEventListener('click', e => {
+  const b = e.detail && e.target.closest('.foot button'), o = tapped; if (!b) return;
+  tapped = { b, t: e.timeStamp, x: e.clientX, y: e.clientY };
+  if (o && o.b !== b && e.timeStamp - o.t < 350 && Math.hypot(e.clientX - o.x, e.clientY - o.y) < 24 && !b.matches('[data-a],[data-z]')) { e.stopPropagation(); e.preventDefault(); }
+}, true);
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-term]'); if (t) { const g = GLOSSARY[t.dataset.term]; if (g) openSheet(g[0], g[1], [['Got it', null, 'pri']]); return; }
   const g = e.target.closest('[data-go]'); if (g) location.hash = g.dataset.go;
@@ -134,61 +141,63 @@ function hello() {
 function home() {
   const st = St.streak(), d = St.due().length, dn = LESSONS.filter(l => S.lessons[l.id]).length, wk = Date.now() - 7 * 864e5;
   const base = [...S.hist].reverse().find(h => h[0] < wk) || S.hist[0] || [0, S.rating], ch = S.rating - base[1];
-  const nl = S.novice && LESSONS.find(l => l.group === 'The rules' && !S.lessons[l.id]); // rules first for people who are new
+  const nl = S.novice && LESSONS.find(l => /rules|safety/.test(l.group) && !S.lessons[l.id]); // rules and king safety first for people who are new
+  rev = null;
   app.innerHTML = `<div class="scr home"><h1 class="vh">Rookling</h1><div class="bar"><button class="chip" data-mode>${S.set.rated ? 'Rated' : 'Casual'}</button><span class="streak ${S.days[St.day()] ? 'on' : ''}" aria-label="${st} day streak">${ic('flame')}${st}</span><button class="icb" data-go="settings" aria-label="Settings">${ic('gear')}</button></div>
-  <button class="rate" data-go="stats">${S.set.rated ? `<div class="num">${S.rating}</div><small>${S.played ? `puzzle rating${ch ? `, ${ch > 0 ? 'up' : 'down'} ${Math.abs(ch)} this week` : ''}` : 'your starting puzzle rating'}</small>${S.hist.length > 2 ? line(S.hist.slice(-40), 90) : ''}` : `<div class="num">${S.solved}</div><small>${S.solved === 1 ? 'puzzle' : 'puzzles'} played, just for fun</small>`}</button>
+  <button class="rate" data-go="stats">${S.set.rated ? `<div class="num">${S.rating}</div><small>${S.played ? `rating${ch ? `, ${ch > 0 ? 'up' : 'down'} ${Math.abs(ch)} this week` : ''}` : 'your level, which moves as you play'}</small>${S.hist.length > 2 ? line(S.hist.slice(-40), 90) : ''}` : `<div class="num">${S.solved}</div><small>${S.solved === 1 ? 'puzzle' : 'puzzles'} played, just for fun</small>`}</button>
   <button class="rep" data-go="report">${ic('chat')}Your coach's report${ic('next')}</button>
-  <div class="grid">${nl && !S.review.length ? `<button class="tile" data-go="solve">${ic('play')}Puzzles<span>Try one any time</span></button>` : `<button class="tile" data-go="review">${ic('redo')}Mistakes<span>${d ? d + ' ready to retry' : S.review.length ? 'None due today' : 'Nothing to fix yet'}</span></button>`}<button class="tile" data-go="themes">${ic('target')}Themes<span>${THEMES.reduce((n, g) => n + g[1].length, 0)} skills to train</span></button>
-  <button class="tile" data-go="lessons">${ic('book')}Lessons<span>${dn} of ${LESSONS.length} done</span></button><button class="tile" data-go="endless">${ic('inf')}Endless<span>Made on your phone</span></button></div>
-  <div class="foot"><button data-go="${S.game ? 'game' : 'play'}">${S.game ? 'Resume game' : 'Play a bot'}</button>${nl ? `<button class="pri" data-go="lesson/${nl.id}">${ic('book')}Lesson: ${nl.title}</button>` : `<button class="pri" data-go="solve">${ic('play')}${S.cur ? 'Continue puzzle' : 'Solve puzzles'}</button>`}</div></div>`;
+  <div class="grid">${nl && !d ? `<button class="tile" data-go="solve">${ic('play')}Puzzles<span>${S.cur ? 'Carry on with yours' : 'Try one any time'}</span></button>` : `<button class="tile" data-go="review">${ic('redo')}Mistakes<span>${d ? d + ' ready to retry' : S.review.length ? 'None due today' : 'Nothing to fix yet'}</span></button>`}<button class="tile" data-go="themes">${ic('target')}Themes<span>${THEMES.reduce((n, g) => n + g[1].length, 0)} skills to train</span></button>
+  <button class="tile" data-go="lessons">${ic('book')}Lessons<span>${nl ? 'Next: ' + nl.title : `${dn} of ${LESSONS.length} done`}</span></button><button class="tile" data-go="endless">${ic('inf')}Endless<span>Made on your phone</span></button></div>
+  <div class="foot"><button data-go="${S.game ? 'game' : 'play'}">${S.game ? 'Resume game' : 'Play a bot'}</button>${nl ? `<button class="pri" data-go="lesson/${nl.id}">${ic('book')}Next lesson</button>` : d && !S.cur ? `<button class="pri" data-go="review">${ic('redo')}Retry ${d > 1 ? d + ' mistakes' : 'a mistake'}</button>` : `<button class="pri" data-go="solve">${ic('play')}${S.cur ? 'Continue puzzle' : 'Solve puzzles'}</button>`}</div></div>`;
   $('[data-mode]').onclick = () => S.set.rated
-    ? openSheet('Switch to casual?', `Puzzles stop changing your rating, and the numbers are hidden. Your rating of ${S.rating} is kept for whenever you want it back.`, [['Stay rated'], ['Go casual', () => { setRated(false); route(); }, 'pri']])
-    : openSheet('Switch to rated?', `Puzzles count towards your rating again, starting from ${S.rating}, right where you left it.`, [['Stay casual'], ['Go rated', () => { setRated(true); route(); }, 'pri']]);
+    ? openSheet('Switch to casual?', `Puzzles and bot games stop changing your rating, and the numbers are hidden. Your rating of ${S.rating} is kept for whenever you want it back.`, [['Stay rated'], ['Go casual', () => { setRated(false); route(); }, 'pri']])
+    : openSheet('Switch to rated?', `Puzzles and bot games count towards your rating again, starting from ${S.rating}, right where you left it.`, [['Stay casual'], ['Go rated', () => { setRated(true); route(); }, 'pri']]);
 }
-function setRated(on) { if (!on && !S.level) S.level = S.rating; S.set.rated = on; St.save(); }
+function setRated(on) { if (!on && S.set.rated) S.level = Math.max(S.level || 0, S.rating); S.set.rated = on; St.save(); }
 function line(h, H) {
   const v = h.map(x => x[1]), lo = Math.min(...v), hi = Math.max(...v), W = 320, y = r => 6 + (H - 12) * (1 - (r - lo) / Math.max(1, hi - lo)), x = i => 4 + (W - 12) * i / (h.length - 1);
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Rating from ${v[0]} to ${v[v.length - 1]}"><polyline points="${v.map((r, i) => x(i).toFixed(1) + ',' + y(r).toFixed(1)).join(' ')}" fill="none" stroke="#f2a93b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x(h.length - 1)}" cy="${y(v[v.length - 1])}" r="4.500" fill="#f2a93b" stroke="#12161f" stroke-width="2"/></svg>`;
 }
 
 /* ---------- puzzles ---------- */
-let lastId = '';
-function puzzle(mode, theme) {
+let lastId = '', rev = null; // rev: this round of going over mistakes
+function puzzle(mode, theme, any) {
   const tk = ++token, live = () => tk === token;
   let p;
   if (mode === 'review') {
-    const d = St.due(); if (!d.length) return empty('Mistakes', S.review.length ? 'Nothing is due today' : 'No mistakes to review', S.review.length ? `${S.review.length} ${S.review.length > 1 ? 'puzzles come' : 'puzzle comes'} back over the next days. Spacing them out is what makes the idea stick.` : 'Puzzles you get wrong are saved here and come back after 1, 3, 7, 16 and 35 days.');
-    p = d[0].p;
+    const d = St.due(); if (!d.length && rev && rev.n) { const { n, ok } = rev; rev = null; return empty('Mistakes', 'All done for today', `You went back over ${n === 1 ? 'one mistake' : n + ' mistakes'}${ok ? `, and ${ok === n ? n === 1 ? 'got it right first time' : 'got them all right first time' : ok === 1 ? 'one was right first time' : ok + ' were right first time'}` : ''}. ${n === 1 ? 'It returns' : 'They return'} in a few days, so the idea sticks.`); }
+    if (!d.length) return empty('Mistakes', S.review.length ? 'Nothing is due today' : 'No mistakes to review', S.review.length ? `${S.review.length} ${S.review.length > 1 ? 'puzzles come' : 'puzzle comes'} back over the next days. Spacing them out is what makes the idea stick.` : 'Puzzles you get wrong are saved here and come back after 1, 3, 7, 16 and 35 days.');
+    p = d[0].p; rev = rev || { n: 0, ok: 0 };
   } else if (mode === 'early') { // practise saved mistakes before they are due
     if (!S.review.length) return swap('#review');
     const c = S.review.filter(x => x.p.id !== lastId); p = (c.length ? c : S.review)[Math.random() * (c.length || 1) | 0].p;
-  } else p = mode === 'rated' && S.cur ? S.cur.p : St.next(mode, theme);
+  } else p = mode === 'rated' && S.cur ? S.cur.p : St.next(mode, theme, any);
   const old = mode === 'rated' && S.cur || {};
   if (p) lastId = p.id;
   if (!p) {
 
     app.innerHTML = `<div class="scr">${bar(mode === 'theme' ? themeName(theme) : 'Endless')}<div class="wait"><div class="spin"></div><div><b>Making a new puzzle</b><br><span class="dim">Your phone is playing through games to find one. This can take a few seconds.</span></div></div></div>`;
-    waiting = () => { if (live() && S.queue.some(q => mode !== 'theme' || q.themes.includes(theme))) { waiting = null; puzzle(mode, theme); } }; pump();
+    const since = Date.now(); waiting = () => { if (!live()) return; const late = Date.now() - since > 10000, ok = mode === 'theme' ? S.queue.some(q => q.themes.includes(theme)) : S.queue.some(q => late || St.near(q)); if (ok) { waiting = null; puzzle(mode, theme, late); } }; pump(); setTimeout(() => { if (waiting) waiting(); }, 10100);
     return;
   }
   const start = new C.Position(p.fen); const you = -start.t; const side = you > 0 ? 'White' : 'Black';
   const pos = start.clone(), sol = p.moves.slice(1); const played = [p.moves[0]], log = [];
   let i = 0, hints = old.hints || 0, failed = !!old.scored, scored = !!old.scored, delta = old.delta || 0, state = 'setup', clues = null, slips = 0;
-  app.innerHTML = `<div class="scr pz">${bar(side + ' to move', S.set.rated ? p.rating : '', 1)}<div class="bwrap"><div></div></div><div class="panel" aria-live="polite"></div><div class="foot"></div></div>`;
-  const board = new self.Board($('.bwrap>div'), { onMove, onNote: note, confirm: true, onBlocked: () => { if (state === 'wrong') retry(); } }), panel = $('.panel'), foot = $('.foot');
+  app.innerHTML = `<div class="scr pz">${bar(side + ' to move', mode === 'review' ? `${rev.n + 1} of ${rev.n + St.due().length}` : S.set.rated ? p.rating : '', 1)}<div class="bwrap"><div></div></div><div class="panel" aria-live="polite"></div><div class="foot"></div></div>`;
+  const board = new self.Board($('.bwrap>div'), { onMove, onNote: note, confirm: true, onBlocked: () => { if (state === 'wrong') { retry(); return true; } } }), panel = $('.panel'), foot = $('.foot');
   self.__pz = { p, board, get state() { return state; }, get i() { return i; } };
   board.set(p.fen, you < 0);
   const show = (h, cls, ps, extra) => { panel.innerHTML = `<h2 class="${cls || ''}">${h}</h2>` + ps.map((t, k) => `<p class="${t.tip ? 'tip' : ''}">${rich(t.tip || t)}</p>`).join('') + (extra || ''); panel.scrollTop = 0; };
   const keep = () => { if (mode !== 'rated') return; S.cur = state === 'done' ? null : { p, hints, scored, delta }; St.save(); }; // so leaving does not lose the puzzle
   keep();
-  const solveFoot = () => { foot.innerHTML = `<button data-h>${ic('bulb')}Hint</button><button data-g>Show solution</button>`; foot.style.pointerEvents = 'none'; setTimeout(() => { foot.style.pointerEvents = ''; }, 350); /* a double tap on the button before must not land here */ $('[data-h]').onclick = hint; $('[data-g]').onclick = () => openSheet('Show the solution?', scored || !S.set.rated && mode === 'rated' ? 'You will see each move explained.' : 'This counts as a miss, and the puzzle comes back later under Mistakes.', [['Show it', giveUp], ['Keep trying', null, 'pri']]); };
+  const solveFoot = () => { foot.innerHTML = `<button data-h>${ic('bulb')}Hint</button><button data-g>Show solution</button>`; foot.style.pointerEvents = 'none'; setTimeout(() => { foot.style.pointerEvents = ''; }, 350); /* a double tap on the button before must not land here */ $('[data-h]').onclick = hint; $('[data-g]').onclick = () => openSheet('Show the solution?', scored ? 'You will see each move explained.' : !S.set.rated && mode === 'rated' ? 'You will see each move explained, and the puzzle comes back later under Mistakes.' : 'This counts as a miss, and the puzzle comes back later under Mistakes.', [['Show it', giveUp], ['Keep trying', null, 'pri']]); };
   const sound = m => (pos.captured(m) ? fx.take : fx.move)();
   const goal = () => p.themes.includes('mate') && St.level() < 700 ? 'Find the best move. It leads to checkmate.' : 'Find the best move.';
   setTimeout(() => { if (!live()) return; const m = pos.fromUci(p.moves[0]), w = K.words(pos, m); sound(m); board.play(m); pos.make(m); ask([`Your opponent just played ${w}.`]); }, 550);
   let asked = [];
-  function ask(ps) { asked = ps; state = 'solve'; board.on = true; clues = null; hintN = 0; const k = pos.inCheck(); show(i ? 'Your move' : `${side} to move`, '', [...(k ? ['You are in [[check]].'] : []), goal(), ...ps.map(t => ({ tip: t }))]); solveFoot(); }
+  function ask(ps) { asked = ps; state = 'solve'; board.on = true; clues = null; hintN = 0; const k = pos.inCheck(); show(i ? 'Your move' : `You are ${side}. Your move.`, '', [...(k ? ['You are in [[check]].'] : []), goal(), ...ps.map(t => ({ tip: t }))]); solveFoot(); }
   let hintN = 0;
-  function score(ok) { if (scored) return; scored = true; failed = !ok; delta = St.record(p, ok, Math.min(3, hints), mode); keep(); }
+  function score(ok) { if (scored) return; scored = true; failed = !ok; delta = St.record(p, ok, Math.min(3, hints), mode); if (mode === 'review' && rev) { rev.n++; if (ok && !hints) rev.ok++; } keep(); }
   function hint() {
     if (!clues) clues = K.hints(pos, sol[i], p.themes, i);
     const n = Math.min(hintN, 2); hintN = n + 1; hints = Math.max(hints, hintN); keep();
@@ -235,7 +244,7 @@ function puzzle(mode, theme) {
     const fens = [], q = start.clone(); q.make(q.fromUci(p.moves[0])); const sans = [];
     for (const l of log) { const m = q.fromUci(l.uci); sans.push(q.san(m)); fens.push(q.fen()); q.make(m); }
     const th = p.themes.filter(t => THEME_INFO[t] && !(t === 'endgame' && p.themes.length > 3)).slice(0, 2);
-    const dl = mode === 'rated' && S.set.rated ? `<span class="delta ${delta < 0 ? 'bad' : 'good'}">${delta < 0 ? '−' + -delta : '+' + delta} <span class="dim">${S.rating}</span></span>` : '';
+    const dl = mode === 'rated' && S.set.rated && S.played <= 10 ? `<span class="delta dim">Finding your level, ${S.played} of 10</span>` : mode === 'rated' && S.set.rated ? `<span class="delta ${delta < 0 ? 'bad' : 'good'}">${delta < 0 ? '−' + -delta : '+' + delta} <span class="dim">${S.rating}</span></span>` : '';
     let shownStep = 0;
     const view = (k, anim) => {
       const mine = ++shownStep;
@@ -271,8 +280,8 @@ function setup(b) {
     const you = side === 'r' ? (Math.random() < .5 ? 1 : -1) : side === 'w' ? 1 : -1;
     begin(b.id, you);
   }, 'pri']]);
-  const ex = document.createElement('div');
-  ex.innerHTML = `${S.game ? '<p class="bad">This ends your unfinished game without a result.</p>' : ''}<div class="mt seg">${[['w', 'White'], ['b', 'Black'], ['r', 'Random']].map(x => `<button data-s="${x[0]}">${x[1]}</button>`).join('')}</div><button class="row ${S.coach ? 'on' : ''}" data-coach role="switch" aria-checked="${S.coach}"><div>Coach<span>Warns you about mistakes and lets you take them back</span></div><div class="tog"></div></button>`;
+  const ex = document.createElement('div'), opp = self.Bot.ratingOf(b, b.id === 'adapt' && (S.echo === null || !S.bots.adapt) ? self.Bot.startLevel(St.level()) : S.echo), sg = r => { const d = St.gameDelta(opp, r, 0); return d < 0 ? '−' + -d : '+' + d; };
+  ex.innerHTML = `${S.set.rated ? `<p class="dim">Rated about ${Math.round(opp / 10) * 10}. Win ${sg('win')}, draw ${sg('draw')}, loss ${sg('loss')}. Hints and taking moves back make a win worth less.</p>` : ''}${S.game ? '<p class="bad">This ends your unfinished game without a result.</p>' : ''}<div class="mt seg">${[['w', 'White'], ['b', 'Black'], ['r', 'Random']].map(x => `<button data-s="${x[0]}">${x[1]}</button>`).join('')}</div><button class="row ${S.coach ? 'on' : ''}" data-coach role="switch" aria-checked="${S.coach}"><div>Coach<span>Warns you about mistakes and lets you take them back</span></div><div class="tog"></div></button>`;
   sheet.querySelector('.foot').before(ex);
   const paint = () => ex.querySelectorAll('[data-s]').forEach(x => { x.className = x.dataset.s === side ? 'on' : ''; x.setAttribute('aria-pressed', x.dataset.s === side); }); paint();
   ex.onclick = e => { e.stopPropagation(); const s = e.target.closest('[data-s]'), c = e.target.closest('[data-coach]'); if (s) { side = s.dataset.s; paint(); } if (c) { S.coach = !S.coach; St.save(); c.classList.toggle('on', S.coach); c.setAttribute('aria-checked', S.coach); } };
@@ -341,8 +350,9 @@ function game(old) {
     const n = Math.min(hintN, 2); hintN = n + 1; show(`Hint ${hintN} of 3`, '', clues.slice(0, hintN).reverse().map((c, k) => k ? { tip: c.text } : c.text));
     if (clues[n].square) board.cls('hint', [clues[n].square]); if (hintN === 3) $('[data-h]').disabled = true;
   }
+  let won = null; // rating change of the game that just ended
   function finish(res, why) {
-    state = 'over'; board.on = false; const r = S.bots[b.id] = S.bots[b.id] || [0, 0, 0]; r[res === 'win' ? 0 : res === 'draw' ? 1 : 2]++;
+    state = 'over'; board.on = false; if (g.moves.length > 1) { const d = St.recordGame(self.Bot.ratingOf(b, S.echo), res, g.undo); if (S.set.rated) won = d; } const r = S.bots[b.id] = S.bots[b.id] || [0, 0, 0]; r[res === 'win' ? 0 : res === 'draw' ? 1 : 2]++;
     if (b.id === 'adapt') { S.echo = self.Bot.afterGame(S.echo, res, g.undo > 2, S.lost || 0); S.lost = res === 'loss' ? (S.lost || 0) + 1 : 0; }
     S.days[St.day()] = S.days[St.day()] || 1; S.game = null;
     if (g.moves.length > 1) { S.games.unshift({ bot: b.id, you: g.you, moves: g.moves, notes: g.notes, result: res, why: why || '', when: Date.now() }); S.games.length = Math.min(S.games.length, 10); }
@@ -358,8 +368,8 @@ function game(old) {
     const ply = k => { // k = moves already played
       state = 'over'; board.on = false; material(self.Bot.replay(g.moves.slice(0, k)), g.moves.slice(0, k));
       const p = self.Bot.replay(g.moves.slice(0, k)); board.set(p.fen(), g.you < 0); const l = g.moves[k - 1]; if (l) board.cls('last', [l.slice(0, 2), l.slice(2, 4)]);
-      if (k === n) { show(title, res === 'loss' ? 'bad' : 'good', [...intro, { tip: sum }, ...(up ? [{ tip: `You have beaten ${b.name} ${wins} times. ${up.name} is the next step up.` }] : [])]); if (!S.game) { const d = more(`<button data-re>Rematch</button><button data-pick>${up ? 'Play ' + up.name : 'Choose a bot'}</button>`, 1); $('[data-re]', d).onclick = () => begin(b.id, -g.you); $('[data-pick]', d).onclick = () => up ? setup(up) : swap('#play'); } }
-      else if (k && g.notes[k - 1]) { const x = g.notes[k - 1]; board.cls('bad', [l.slice(2, 4)]); if (x.reply) board.arrows([[x.reply.slice(0, 2), x.reply.slice(2, 4)]], '#ff6f61'); show(`Your move ${Math.ceil(k / 2)}`, 'bad', [x.head, ...x.text]); $('button', more('<button>Find a better move</button>')).onclick = () => better(k); }
+      if (k === n) { show(title + (won === null ? '' : `<span class="delta ${won < 0 ? 'bad' : 'good'}">${won < 0 ? '−' + -won : '+' + won} <span class="dim">${S.rating}</span></span>`), res === 'loss' ? 'bad' : 'good', [...intro, { tip: sum }, ...(up ? [{ tip: `You have beaten ${b.name} ${wins} times. ${up.name} is the next step up.` }] : [])]); if (!S.game) { const d = more(`<button data-re>Rematch</button><button data-pick>${up ? 'Play ' + up.name : 'Choose a bot'}</button>`, 1); $('[data-re]', d).onclick = () => begin(b.id, -g.you); $('[data-pick]', d).onclick = () => up ? setup(up) : swap('#play'); } }
+      else if (k && g.notes[k - 1]) { const x = g.notes[k - 1]; board.cls('bad', [l.slice(2, 4)]); if (x.reply) board.arrows([[x.reply.slice(0, 2), x.reply.slice(2, 4)]], '#ff6f61'); show(`Your move ${Math.ceil(k / 2)}`, 'bad', [x.head, ...x.text]); $('button', more('<button>Find a better move</button>', 1)).onclick = () => better(k); }
       else { const q = self.Bot.replay(g.moves.slice(0, Math.max(0, k - 1))), m = k ? q.fromUci(l) : 0; show(k ? `Move ${Math.ceil(k / 2)}` : 'Start of the game', '', k ? [K.words(q, m).replace(/^./, c => c.toUpperCase()) + '.'] : []); }
       const nx = notes.find(x => x + 1 > k);
       foot.innerHTML = `<button data-a ${k ? '' : 'disabled'} aria-label="Previous move">${ic('back')}</button><button data-z ${k < n ? '' : 'disabled'} aria-label="Next move">${ic('next')}</button>${nx !== undefined || (k === n && notes.length) ? '<button class="pri" data-m>' + (k === n ? 'See mistakes' : 'Next mistake') + '</button>' : '<button class="pri" data-new>New game</button>'}`;
@@ -395,7 +405,7 @@ function themes() {
 /* ---------- lessons ---------- */
 function lessons() {
   const nx = LESSONS.find(l => !S.lessons[l.id]); let g = '';
-  app.innerHTML = `<div class="scr">${bar('Lessons', `${LESSONS.filter(l => S.lessons[l.id]).length} of ${LESSONS.length}`)}<div class="scroll"><button class="row" data-go="words">${ic('book', 'nx2')}<div>Chess words<span>What fork, pin, skewer and the rest mean</span></div>${ic('next')}</button>${LESSONS.map(l => (l.group !== g ? `<h3>${g = l.group}</h3>` : '') + `<button class="row" data-go="lesson/${l.id}">${S.lessons[l.id] ? ic('check', 'done') : ic('dot', l === nx ? 'nx' : 'dim')}<div>${l.title}<span>${l.sub}</span></div>${ic('next')}</button>`).join('')}</div></div>`;
+  app.innerHTML = `<div class="scr">${bar('Lessons', `${LESSONS.filter(l => S.lessons[l.id]).length} of ${LESSONS.length}`)}<div class="scroll"><button class="row" data-go="words">${ic('book', 'nx2')}<div>Chess words<span>What fork, pin, skewer and the rest mean</span></div>${ic('next')}</button>${S.novice ? `<button class="row" data-go="solve">${ic('play', 'nx2')}<div>Solve puzzles<span>Matched to your level</span></div>${ic('next')}</button>` : ''}${LESSONS.map(l => (l.group !== g ? `<h3>${g = l.group}</h3>` : '') + `<button class="row" data-go="lesson/${l.id}">${S.lessons[l.id] ? ic('check', 'done') : ic('dot', l === nx ? 'nx' : 'dim')}<div>${l.title}<span>${l.sub}</span></div>${ic('next')}</button>`).join('')}</div></div>`;
   const n = $('.row .nx'); if (n && n.closest('.row').offsetTop > innerHeight * .7) n.closest('.row').scrollIntoView({ block: 'center' });
 }
 function words() {
@@ -406,7 +416,7 @@ function lesson(id) {
   const tk = ++token, live = () => tk === token; let k = 0, left = [], cur = null, solved = false, misses = 0;
   app.innerHTML = `<div class="scr pz">${bar(l.title, '', 1)}<div class="bwrap"><div></div></div><div class="panel" aria-live="polite"></div><div class="foot"></div></div>`;
   const panel = $('.panel'), foot = $('.foot');
-  const board = new self.Board($('.bwrap>div'), { onMove, onNote: t => { if (!l.steps[k].stars) note(t); }, onBlocked: () => { if (wrong) reset(); }, onTap: s => { const st = l.steps[k]; if (!st.tap || solved) return !!st.tap; if (s === st.tap) { board.cls('good', [s]); ok('Yes, that is ' + s + '.'); } else { fx.bad(); board.cls('bad', [s]); say(`That is ${s}. Look for the letter ${st.tap[0]} along the bottom, then the number ${st.tap[1]} on the left.`, 'bad'); } return true; } });
+  const board = new self.Board($('.bwrap>div'), { onMove, onNote: t => note(l.steps[k].stars && /king|check|pin/i.test(t) && !/^A king/.test(t) ? '' : t), onBlocked: () => { if (wrong) { reset(); return true; } }, onTap: s => { const st = l.steps[k]; if (!st.tap || solved) return !!st.tap; if (s === st.tap) { board.cls('good', [s]); ok('Yes, that is ' + s + '.'); } else { fx.bad(); board.cls('bad', [s]); say(`That is ${s}. Look for the letter ${st.tap[0]} along the bottom, then the number ${st.tap[1]} on the left.`, 'bad'); } return true; } });
   let wrong = false;
   const say = (t, cls) => { panel.innerHTML = `<p>${rich(l.steps[k].text)}</p><p class="${cls || ''}" data-say>${rich(t)}</p>`; const n = $('[data-say]'); if (n.scrollIntoView) n.scrollIntoView({ block: 'nearest' }); };
   function buttons(can) {
@@ -467,9 +477,9 @@ function report() {
     return;
   }
   const r = makeReport();
-  if (!r.enough) return empty("Your coach's report", 'Let\'s get to know your game', 'Finish a game against a bot, or solve a handful of puzzles. Then I can tell you what you do well, how you like to play and what to try next.');
+  if (!r.enough) return empty("Your coach's report", 'Let\'s get to know your game', r.short ? 'Your games so far were very short. One longer game will tell me much more about how you like to play.' : 'Finish a game against a bot, or solve a handful of puzzles. Then I can tell you what you do well, how you like to play and what to try next.');
   const go = (g, b) => `<button class="sm" data-go="${g}">${esc(b)}</button>`, ps = l => l.map(t => `<p>${esc(t)}</p>`).join('');
-  const op = (l, t) => l.length ? `<h3>${t}</h3>` + l.map(o => `<div class="row cr"><div>${esc(o.name)}<span>${o.line ? esc(o.line) + '. ' : ''}${o.n > 1 ? `Played ${o.n === 2 ? 'twice' : o.n + ' times'}` : 'Played once'}${o.w ? `, won ${o.w}` : ''}</span></div></div>`).join('') : '';
+  const op = (l, t) => l.length ? `<h3>${t}</h3>` + l.map(o => `<div class="row cr"><div>${esc(o.name)}<span>${o.line ? esc(o.line) + '. ' : ''}${o.n > 1 ? `Played ${o.n === 2 ? 'twice' : o.n + ' times'}` : 'Played once'}${o.w ? o.n === 1 ? ', and won' : `, won ${o.w}` : ''}</span></div></div>`).join('') : '';
   const m = (x, i) => `<button class="row" data-go="moment/${i}">${ic(x.kind === 'good' ? 'check' : 'bulb', x.kind === 'good' ? 'done' : 'nx2')}<div>${esc(x.title)}<span>Move ${Math.floor(x.i / 2) + 1} against ${esc((BOTS.find(b => b.id === x.bot) || BOTS[0]).name)}</span></div>${ic('next')}</button>`;
   app.innerHTML = `<div class="scr">${bar("Your coach's report", '', 1)}<div class="scroll report"><p class="dim">${esc(r.trust)}</p>
   <h3>What you do well</h3>${ps(r.good)}
@@ -479,7 +489,7 @@ function report() {
   ${r.habits.length ? `<h3>Things you tend to do</h3>${ps(r.habits)}` : ''}
   ${r.work.length ? `<h3>What to try next</h3>${r.work.map(w => `<div class="try"><b>${esc(w.t)}</b><p>${esc(w.x)}</p><p>${esc(w.d)}</p>${go(w.go, w.b)}</div>`).join('')}` : ''}
   ${r.moments.some(x => x.kind === 'learn') ? `<h3>Moments worth another look</h3>${r.moments.map((x, i) => x.kind === 'learn' ? m(x, i) : '').join('')}` : ''}
-  <p class="dim gap">Every strong player has made all of these slips, many times. You are doing the part that counts, which is looking at your games.</p></div>${r.work.length ? `<div class="foot"><button class="pri" data-go="${r.work[0].go}">${esc(r.work[0].b)}</button></div>` : ''}</div>`;
+  <p class="dim gap">${r.work.length ? 'Every strong player has made all of these slips, many times. ' : ''}You are doing the part that counts, which is looking at your games.</p></div>${r.work.length ? `<div class="foot"><button class="pri" data-go="${r.work[0].go}">${esc(r.work[0].b)}</button></div>` : ''}</div>`;
 }
 /* One move from an earlier game, played out again with an explanation. */
 async function moment(i) {
@@ -495,34 +505,38 @@ async function moment(i) {
 /* ---------- settings ---------- */
 const PIECES = [['plum', 'Plum'], ['espresso', 'Espresso'], ['charcoal', 'Charcoal'], ['forest', 'Forest'], ['rhosgfx', 'Orange'], ['chessnut', 'Classic'], ['celtic', 'Carved'], ['fantasy', 'Ornate'], ['orbital', 'Orbital'], ['googly', 'Googly'], ['ducks', 'Ducks'], ['snacks', 'Snacks']];
 const BOARDS = [['slate', 'Slate', '#a9b6cb', '#5a6b89'], ['wood', 'Wood', '#ecd3a5', '#a9713f'], ['green', 'Green', '#e6e9d2', '#6d8f5a'], ['ice', 'Ice', '#e6edf3', '#7ba0b8']];
+/* Keeps the keyboard and screen reader where they were after the page is redrawn. */
+const refocus = (k, v) => { const n = [...app.querySelectorAll(`[data-${k}]`)].find(b => b.dataset[k] === v); if (n) n.focus({ preventScroll: true }); };
+const secs = new Set(['sound']); // groups that are open
 function settings() {
   const b = BOARDS.find(x => x[0] === S.set.board), src = [['mix', 'Mix', 'Real games plus some generated ones'], ['real', 'Real games', 'Positions people actually played'], ['gen', 'Generated', 'Only puzzles made on your phone']];
   const tog = (k, t, d) => `<button class="row ${S.set[k] ? 'on' : ''}" data-tog="${k}" role="switch" aria-checked="${S.set[k]}"><div>${t}${d ? `<span>${d}</span>` : ''}</div><div class="tog"></div></button>`;
-  const vol = (k, t) => `<label class="vol"><span>${t}</span><output>${S.set[k] || 'Off'}</output><input type="range" min="0" max="100" step="5" value="${S.set[k]}" style="--v:${S.set[k]}%" data-vol="${k}"></label>`;
-  app.innerHTML = `<div class="scr">${bar('Settings')}<div class="scroll"><h3>Pieces</h3><div class="opts">${PIECES.map(p => `<button data-set="pieces:${p[0]}" aria-pressed="${S.set.pieces === p[0]}" class="${S.set.pieces === p[0] ? 'on' : ''}"><span class="sw"><s style="background:url(pieces/${p[0]}/wN.svg) 0/100% 100%,${b[3]}"></s><s style="background:url(pieces/${p[0]}/bN.svg) 0/100% 100%,${b[2]}"></s></span>${p[1]}</button>`).join('')}</div>
-  <h3>Board</h3><div class="opts">${BOARDS.map(x => `<button data-set="board:${x[0]}" aria-pressed="${S.set.board === x[0]}" class="${S.set.board === x[0] ? 'on' : ''}"><span class="sw"><s style="background:${x[2]}"></s><s style="background:${x[3]}"></s></span>${x[1]}</button>`).join('')}</div>
-  <h3>Rating</h3>${tog('rated', 'Puzzle rating', 'Turn off to play just for fun. Your rating is kept')}
-  <h3>Puzzles under "Solve puzzles"</h3>${src.map(s => `<button class="row" aria-pressed="${S.set.source === s[0]}" data-set="source:${s[0]}">${S.set.source === s[0] ? ic('check', 'done') : ic('dot', 'dim')}<div>${s[1]}<span>${s[2]}</span></div></button>`).join('')}
-  <h3>Text size</h3><div class="mt seg">${[['normal', 'Normal'], ['large', 'Large'], ['huge', 'Extra large']].map(x => `<button data-set="text:${x[0]}" class="${S.set.text === x[0] ? 'on' : ''}" aria-pressed="${S.set.text === x[0]}">${x[1]}</button>`).join('')}</div>
-  <h3>Feedback</h3>${tog('confirm', 'Confirm moves', 'Tap twice to play, so a slip costs nothing')}${navigator.vibrate ? tog('vibrate', 'Vibration') : ''}
-  <h3>Sound</h3>${vol('music', 'Music')}${vol('sfx', 'Sound effects')}${vol('speech', 'Voice')}
-  <h3>Music</h3>${[{ id: 'mix', name: 'Mix', sub: 'All of them, one after another' }, ...self.Sound.TRACKS].map(t => `<button class="row" aria-pressed="${S.set.track === t.id}" data-set="track:${t.id}">${S.set.track === t.id ? ic('check', 'done') : ic('dot', 'dim')}<div>${t.name}<span>${t.sub}</span></div></button>`).join('')}
-  <h3>Voice</h3><button class="row" data-go="voice"><div>Read aloud<span>${S.set.narrate ? 'On, ' + V.character().name : 'Off'}</span></div>${ic('next')}</button>
-  <h3>Move progress to another device</h3><div class="mt"><button data-exp>Copy progress</button><button data-imp>Paste progress</button></div>
-  <h3>About</h3><p class="dim">Works fully offline. Rookling never sends anything anywhere. ${self.NativeVoice ? 'If your phone backs up its apps, your progress is part of that backup.' : 'Your progress stays on this device.'}</p><button class="row" data-go="credits"><div>Credits and licences<span>The people whose work is in this app</span></div>${ic('next')}</button><br><button data-reset>Reset all progress</button></div></div>`;
-  app.querySelectorAll('[data-set]').forEach(x => x.onclick = () => { const [k, v] = x.dataset.set.split(':'), y = $('.scroll').scrollTop; S.set[k] = v; St.save(); document.body.dataset.board = S.set.board; document.body.dataset.text = S.set.text; if (k === 'track' && !S.set.music) S.set.music = 50; St.save(); settings(); $('.scroll').scrollTop = y; self.Sound.sync(); });
+  const vol = (k, t) => `<label class="vol"><span>${t}</span><b aria-hidden="true">${S.set[k] || 'Off'}</b><input type="range" min="0" max="100" step="5" aria-label="${t} volume" value="${S.set[k]}" style="--v:${S.set[k]}%" data-vol="${k}"></label>`;
+  const nameOf = (l, k) => (l.find(x => (x[0] || x.id) === S.set[k]) || l[0]), tracks = [{ id: 'mix', name: 'Mix', sub: 'All of them, one after another' }, ...self.Sound.TRACKS];
+  const box = (id, t, now, html) => `<details class="sec" data-sec="${id}" ${secs.has(id) ? 'open' : ''}><summary><div>${t}<span>${now}</span></div>${ic('next')}</summary>${html}</details>`;
+  app.innerHTML = `<div class="scr">${bar('Settings')}<div class="scroll">
+  ${box('read', 'Reading and comfort', `${{ normal: 'Normal', large: 'Large', huge: 'Extra large' }[S.set.text]} text, read aloud ${S.set.narrate ? 'on' : 'off'}`, `<h3>Text size</h3><div class="mt seg">${[['normal', 'Normal'], ['large', 'Large'], ['huge', 'Extra large']].map(x => `<button data-set="text:${x[0]}" class="${S.set.text === x[0] ? 'on' : ''}" aria-pressed="${S.set.text === x[0]}">${x[1]}</button>`).join('')}</div>${tog('confirm', 'Confirm moves', 'Tap twice to play, so a slip costs nothing')}${navigator.vibrate ? tog('vibrate', 'Vibration') : ''}<button class="row" data-go="voice"><div>Read aloud<span>${S.set.narrate ? 'On, ' + V.character().name : 'Off'}</span></div>${ic('next')}</button>`)}
+  ${box('sound', 'Sound and music', S.set.music ? nameOf(tracks, 'track').name + ' music' : S.set.sfx ? 'Music off' : 'Off', `${vol('music', 'Music')}${vol('sfx', 'Sound effects')}${vol('speech', 'Voice')}<h3>Music</h3>${tracks.map(t => `<button class="row" aria-pressed="${S.set.track === t.id}" data-set="track:${t.id}">${S.set.track === t.id ? ic('check', 'done') : ic('dot', 'dim')}<div>${t.name}<span>${t.sub}</span></div></button>`).join('')}`)}
+  ${box('look', 'Board and pieces', `${nameOf(PIECES, 'pieces')[1]} pieces, ${b[1].toLowerCase()} board`, `<h3>Pieces</h3><div class="opts">${PIECES.map(p => `<button data-set="pieces:${p[0]}" aria-pressed="${S.set.pieces === p[0]}" class="${S.set.pieces === p[0] ? 'on' : ''}"><span class="sw"><s style="background:url(pieces/${p[0]}/wN.svg) 0/100% 100%,${b[3]}"></s><s style="background:url(pieces/${p[0]}/bN.svg) 0/100% 100%,${b[2]}"></s></span>${p[1]}</button>`).join('')}</div><h3>Board</h3><div class="opts">${BOARDS.map(x => `<button data-set="board:${x[0]}" aria-pressed="${S.set.board === x[0]}" class="${S.set.board === x[0] ? 'on' : ''}"><span class="sw"><s style="background:${x[2]}"></s><s style="background:${x[3]}"></s></span>${x[1]}</button>`).join('')}</div>`)}
+  ${box('puz', 'Rating and puzzles', `${S.set.rated ? 'Rated' : 'Casual'}, ${nameOf(src, 'source')[1].toLowerCase()} puzzles`, `${tog('rated', 'Rating', 'Puzzles and bot games change it. Turn off to play just for fun, and it is kept')}<h3>Puzzles under "Solve puzzles"</h3>${src.map(s => `<button class="row" aria-pressed="${S.set.source === s[0]}" data-set="source:${s[0]}">${S.set.source === s[0] ? ic('check', 'done') : ic('dot', 'dim')}<div>${s[1]}<span>${s[2]}</span></div></button>`).join('')}`)}
+  ${box('prog', 'Your progress', 'Move to another device, or start over', `<p class="dim">Copy your progress here, then paste it on the other device.</p><div class="mt"><button data-exp>Copy progress</button><button data-imp>Paste progress</button></div><br><button data-reset>Reset all progress</button>`)}
+  <h3>About</h3><p class="dim">Works fully offline. Rookling never sends anything anywhere. ${self.NativeVoice ? 'If your phone backs up its apps, your progress is part of that backup.' : 'Your progress stays on this device.'}</p><button class="row" data-go="credits"><div>Credits and licences<span>The people whose work is in this app</span></div>${ic('next')}</button></div></div>`;
+  app.querySelectorAll('.sec').forEach(x => x.ontoggle = () => { if (x.open) secs.add(x.dataset.sec); else secs.delete(x.dataset.sec); });
+  app.querySelectorAll('[data-set]').forEach(x => x.onclick = () => { const [k, v] = x.dataset.set.split(':'), y = $('.scroll').scrollTop; S.set[k] = v; St.save(); document.body.dataset.board = S.set.board; document.body.dataset.text = S.set.text; if (k === 'track' && !S.set.music) S.set.music = 50; St.save(); settings(); $('.scroll').scrollTop = y; self.Sound.sync(); refocus('set', k + ':' + v); });
   app.querySelectorAll('[data-vol]').forEach(x => {
-    x.oninput = () => { S.set[x.dataset.vol] = +x.value; x.style.setProperty('--v', x.value + '%'); x.previousElementSibling.textContent = +x.value || 'Off'; self.Sound.wake(); self.Sound.sync(); };
-    x.onchange = () => { St.save(); if (x.dataset.vol === 'sfx') fx.move(); if (x.dataset.vol === 'speech') { if (+x.value) V.sample(); else V.stop(); } };
+    x.oninput = () => { S.set[x.dataset.vol] = +x.value; x.style.setProperty('--v', x.value + '%'); x.previousElementSibling.textContent = +x.value || 'Off'; self.Sound.wake(); self.Sound.sync(); V.volume(); };
+    // A finger that starts on a slider but scrolls the page must not change it.
+    let was = x.value, off = false; x.onpointerdown = () => { was = x.value; off = false; }; x.onpointercancel = () => { off = true; x.value = was; x.oninput(); };
+    x.onchange = () => { St.save(); if (off) { off = false; return; } if (x.dataset.vol === 'sfx') fx.move(); if (x.dataset.vol === 'speech') { if (+x.value) V.sample(); else V.stop(); } };
   });
-  app.querySelectorAll('[data-tog]').forEach(x => x.onclick = () => { const k = x.dataset.tog, y = $('.scroll').scrollTop; if (k === 'rated') setRated(!S.set.rated); else S.set[k] = !S.set[k]; St.save(); settings(); $('.scroll').scrollTop = y; fx.good(); });
+  app.querySelectorAll('[data-tog]').forEach(x => x.onclick = () => { const k = x.dataset.tog, y = $('.scroll').scrollTop; if (k === 'rated') setRated(!S.set.rated); else S.set[k] = !S.set[k]; St.save(); settings(); $('.scroll').scrollTop = y; fx.good(); refocus('tog', k); });
   $('[data-exp]').onclick = async () => {
     const t = St.exportCode(); let ok = false;
     try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); try { ok = document.execCommand('copy'); } catch (x) { /* not allowed */ } a.remove(); }
     openSheet(ok ? 'Progress copied' : 'Could not copy', ok ? 'Send the copied text to your other device, for example in a note or an email to yourself. There, open Settings and choose Paste progress.' : 'Your browser blocked copying. Please try again.', [['Got it', null, 'pri']]);
   };
   $('[data-imp]').onclick = () => {
-    openSheet('Paste progress', 'Paste the text you copied on your other device. It replaces the progress on this one.', [['Cancel'], ['Replace progress', () => { const d = St.readCode(val); if (d) { St.restore(d); fx.good(); location.hash = 'home'; } else openSheet('That text did not work', 'Nothing was changed. Copy the whole text again, starting with CHESS1, and make sure no part is missing.', [['Got it', null, 'pri']]); }, 'pri']]);
+    openSheet('Paste progress', 'Paste the text you copied on your other device. It replaces the progress on this one.', [['Cancel'], ['Replace progress', () => { const d = St.readCode(val); if (d) { St.restore(d); self.Sound.sync(); fx.good(); location.hash = 'home'; } else openSheet('That text did not work', 'Nothing was changed. Copy the whole text again, starting with CHESS1, and make sure no part is missing.', [['Got it', null, 'pri']]); }, 'pri']]);
     let val = ''; const a = document.createElement('textarea'); a.setAttribute('aria-label', 'Copied progress'); a.oninput = () => { val = a.value; }; sheet.querySelector('.foot').before(a);
   };
   $('[data-reset]').onclick = () => openSheet('Reset everything?', 'This deletes your rating, streak, lessons and saved mistakes. It cannot be undone.', [['Cancel', null, 'pri'], ['Reset', St.reset]]);
@@ -530,14 +544,26 @@ function settings() {
 
 /* ---------- voice ---------- */
 const NOVOICE = () => self.NativeVoice ? 'Your phone has no offline English voice yet. Open Android Settings, search for "text-to-speech", and install English voice data.' : 'No offline English voice was found on this device. On iPhone, open Settings, Accessibility, then Read & Speak (or Spoken Content) and Voices.';
+function voiceState() {
+  const n = V.nat; if (!S.set.natural) return '';
+  if (n.state === 'loading') return n.part < 1 ? `Getting the voices ready, ${Math.round(n.part * 100)}%` : 'Almost ready';
+  if (n.state === 'failed') return "The natural voices don't work on this phone, so its own voices are used.";
+  if (n.state === 'offline') return 'The voices could not be downloaded. Check your connection, then tap a voice to try again.';
+  if (n.slow) return 'This phone needs a moment for each sentence. Its own voices answer faster.';
+  return n.state === 'off' && self.WEB_APP ? 'The first time, this downloads about 33 MB. After that it works offline.' : 'Made on your device, no internet needed.';
+}
+let voiceOff = null;
 function voice() {
-  const c = V.character(), has = V.available(), dv = V.voices.find(v => v.id === S.set.deviceVoice);
+  const c = V.character(), nat = V.natural(), has = V.available(), dv = V.voices.find(v => v.id === S.set.deviceVoice);
   app.innerHTML = `<div class="scr">${bar('Read aloud')}<div class="scroll"><button class="row ${S.set.narrate ? 'on' : ''}" data-nar role="switch" aria-checked="${S.set.narrate}"><div>Read everything aloud<span>Speaks each explanation, hint and lesson as it appears</span></div><div class="tog"></div></button>
+  <h3>Kind of voice</h3><div class="mt seg"><button data-nat="1" aria-pressed="${S.set.natural}" class="${S.set.natural ? 'on' : ''}">Natural</button><button data-nat="" aria-pressed="${!S.set.natural}" class="${S.set.natural ? '' : 'on'}">Phone's own</button></div><p class="dim" data-vs role="status">${voiceState()}</p>
   ${has ? `<h3>Who reads to you</h3><p class="dim">Tap one to hear it.</p><div role="radiogroup" aria-label="Voice">${V.CHARS.map(x => `<button class="row" role="radio" aria-checked="${x === c}" data-ch="${x.id}"><img class="bp" alt="" src="${x.pc ? `pieces/${S.set.pieces}/${x.pc}.svg` : 'rookling.svg'}"><div>${x.name}<span>${x.sub}</span></div>${x === c ? ic('check', 'done') : ''}</button>`).join('')}</div>
   <h3>Speed</h3><div class="mt seg">${V.SPEEDS.map(x => `<button data-sp="${x[1]}" aria-pressed="${S.set.speed === x[1]}" class="${S.set.speed === x[1] ? 'on' : ''}">${x[0]}</button>`).join('')}</div>
-  <h3>Accent</h3><button class="row" data-dv><div>${dv ? esc(dv.label) : 'Automatic'}<span>${dv ? 'Every character uses this voice' : `Each character picks from the ${V.voices.length} offline ${V.voices.length === 1 ? 'voice' : 'voices'} on this device`}</span></div>${ic('next')}</button>` : `<div class="wait"><div><b>No voice available</b><br><span class="dim">${NOVOICE()}</span></div></div>`}</div></div>`;
-  const again = f => { const y = $('.scroll').scrollTop; f(); St.save(); voice(); $('.scroll').scrollTop = y; };
-  $('[data-nar]').onclick = () => { again(() => { S.set.narrate = !S.set.narrate; }); if (S.set.narrate) V.sample(); else V.stop(); };
+  ${nat ? '' : `<h3>Accent</h3><button class="row" data-dv><div>${dv ? esc(dv.label) : 'Automatic'}<span>${dv ? 'Every character uses this voice' : `Each character picks from the ${V.voices.length} offline ${V.voices.length === 1 ? 'voice' : 'voices'} on this device`}</span></div>${ic('next')}</button>`}` : `<div class="wait"><div><b>No voice available</b><br><span class="dim">${NOVOICE()}</span></div></div>`}</div></div>`;
+  if (voiceOff) voiceOff(); let was = nat; voiceOff = V.watch(() => { const e = $('[data-vs]'); if (!e) { voiceOff(); return; } const t = voiceState(); if (e.textContent !== t) e.textContent = t; if (V.natural() !== was) { was = V.natural(); again(() => {}); } });
+  app.querySelectorAll('[data-nat]').forEach(b => b.onclick = () => { V.leave(); again(() => { S.set.natural = !!b.dataset.nat; }); if (V.available()) V.sample(); });
+  const again = f => { const y = $('.scroll').scrollTop, d = document.activeElement && document.activeElement.dataset, k = d && ['nat', 'ch', 'sp', 'nar'].find(x => x in d), v = k && d[k]; f(); St.save(); voice(); $('.scroll').scrollTop = y; if (k) refocus(k, v); };
+  $('[data-nar]').onclick = () => { self.Sound.wake(); again(() => { S.set.narrate = !S.set.narrate; }); if (S.set.narrate) V.sample(); else V.stop(); };
   app.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { again(() => { S.set.voice = b.dataset.ch; }); V.sample(); });
   app.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { again(() => { S.set.speed = +b.dataset.sp; }); V.sample(); });
   if ($('[data-dv]')) $('[data-dv]').onclick = () => {
@@ -552,13 +578,14 @@ V.watch(() => { // keep the speaker button and the voice screen up to date
   if (location.hash === '#voice' && !!$('[data-ch]') !== V.available()) voice();
 });
 function sayIt() {
+  if (!S.set.speech) return openSheet('The voice is turned down', 'Voice volume is at zero, so nothing would be heard.', [['Not now'], ['Turn it up', () => { S.set.speech = 100; St.save(); V.toggle(); }, 'pri']]);
   if (!V.available()) return openSheet('No voice available', NOVOICE(), [['Got it', null, 'pri']]);
   V.toggle();
 }
 
 /* ---------- credits ---------- */
 const MAKER = 'Bizz'; // the name shown under "Created by"
-const LICENSES = { figtree: 'Figtree licence', chessnut: 'Chessnut licence', celtic: 'Celtic and Fantasy licence' };
+const LICENSES = { figtree: 'Figtree licence', chessnut: 'Chessnut licence', celtic: 'Celtic and Fantasy licence', voices: 'Voice licences' };
 const CREDITS = [
   ['Puzzles', [['Lichess puzzle database', 'Positions from real games played on lichess.org. Public domain (CC0 1.0). This app is not affiliated with Lichess.']]],
   ['Opening names', [['Lichess chess openings', 'Public domain (CC0 1.0).']]],
@@ -568,6 +595,7 @@ const CREDITS = [
     ['Celtic and Fantasy by Maurizio Monge', 'Shown as Carved and Ornate. MIT License. Unchanged.', 'celtic'],
     ['Orbital, Ducks, Snacks and the icon', 'Drawn for this app.']]],
   ['Music', [['Chill lofi inspired by omfgdude, loop by qubodup', 'Public domain (CC0 1.0).'], ['Snowfall by Kistol', 'Public domain (CC0 1.0).'], ['Exploration Theme by Cleyton Kauffman', 'Public domain (CC0 1.0).'], ['Another August by The Cynic Project', 'Public domain (CC0 1.0).']]],
+  ['Voices', [['Kitten TTS 2 by KittenML', 'The natural voices. Apache License 2.0. With word lists from misaki and the CMU Pronouncing Dictionary, run by ONNX Runtime.', 'voices']]],
   ['Lettering', [['Figtree by Erik Kennedy', 'SIL Open Font License 1.1.', 'figtree']]]];
 function credits() {
   app.innerHTML = `<div class="scr">${bar('Credits')}<div class="scroll"><div class="about"><img alt="" src="rookling.svg"><b>Rookling</b></div>${MAKER ? `<h3>Created by</h3><p>${esc(MAKER)}</p>` : ''}${CREDITS.map(([h, l]) => `<h3>${h}</h3>` + l.map(c => c[2] ? `<button class="row" data-go="license/${c[2]}"><div>${esc(c[0])}<span>${esc(c[1])}</span></div>${ic('next')}</button>` : `<div class="row cr"><div>${esc(c[0])}<span>${esc(c[1])}</span></div></div>`).join('')).join('')}</div></div>`;

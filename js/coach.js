@@ -245,7 +245,7 @@ function explainWrong(pos, m, best, S, opt) {
   }
 
   const z = after.clone(); z.make(z.fromUci(reply));
-  const loses = net <= -80;
+  const st = C.evaluate(pos), loses = net <= -80 && v - st <= -40; // the line must agree with the deeper search
   if (rc && rTo === to) { // the moved piece simply gets taken
     const seeV = after.see(rm), byP = abs(after.b[rf]);
     if (c && abs(VAL[c] - VAL[a]) <= 40 && seeV - VAL[c] < 80) {
@@ -259,7 +259,8 @@ function explainWrong(pos, m, best, S, opt) {
       else if (VAL[byP] < VAL[mPromo(m) || a]) text.push(`Your ${piece} on ${sqn(to)} is protected, but it can be taken by a ${NAMES[byP]}: ${rw}. Even if you take back, you lose more than you win ([[piece values]]).`);
       else if (after.attackers(to, -t).length > def) text.push(`Your ${piece} on ${sqn(to)} is attacked more times than it is defended, so ${rw} wins material.`);
       else text.push(`Your ${piece} on ${sqn(to)} can be taken: ${rw}. The exchanges there cost you material.`);
-      if (c) text.push(`You did get a ${NAMES[c]} first, but the ${piece} was worth more.`);
+      if (mPromo(rm)) text.push('Their pawn also becomes a queen when it captures there.');
+      else if (c && VAL[mPromo(m) || a] > VAL[c]) text.push(`You did get a ${NAMES[c]} first, but the ${piece} was worth more.`);
       if (chk) text.push('Giving check only helps if the checking piece cannot simply be captured.');
       text.push(`Before moving a piece, check whether an enemy piece can already reach that square.`);
       return done('hangsMoved');
@@ -286,8 +287,9 @@ function explainWrong(pos, m, best, S, opt) {
     text.push(`You would end up losing about ${worth(-net)}.`);
     return done('tactic');
   }
+  if (v - st < -200) { text.push(`After this, your opponent plays ${rw}. Nothing is taken straight away, but your position gets harder from here.`, 'Try to picture the next few moves for both sides before you decide.'); return done('missed'); }
   // Not losing anything: it just misses the chance.
-  const gain = net >= 80;
+  const gain = net >= 80 && v - st >= 40;
   if (gain) text.push(`This should win you ${worth(net)}, so it is not a bad move. But the position offers more than that.`);
   else if (chk) {
     if (rc && rTo === to) text.push(`It is a check, but your opponent just answers with ${rw}.`);

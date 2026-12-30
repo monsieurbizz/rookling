@@ -19,7 +19,7 @@
 <div id="sheet" hidden></div>
 <script>
 self.WEB_APP = true;
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(() => {}); navigator.serviceWorker.ready.then(r => r.active.postMessage('music')); }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 </script>
 <script src="js/engine.js"></script>
