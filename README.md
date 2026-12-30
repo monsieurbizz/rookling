@@ -1,6 +1,8 @@
 # Rookling (web app)
 
-Offline chess puzzles that explain every move. On an iPhone, open the site in Safari, tap Share, then **Add to Home Screen**.
+Offline chess puzzles that explain every move.
+
+**Play:** https://monsieurbizz.github.io/rookling/ on a computer, phone or tablet. On an iPhone, open the site in Safari, tap Share, then **Add to Home Screen**.
 Everything runs on your device, and progress stays there.
 
 Puzzles: Lichess puzzle database (CC0). Font: Figtree by Erik Kennedy (SIL OFL 1.1).

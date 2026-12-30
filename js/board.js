@@ -112,7 +112,7 @@ class Board {
   }
   mine(s) { return s >= 0 && this.pos.b[s] * this.pos.t > 0; }
   down(e) {
-    if (this.drag || this.el.querySelector('.promo')) return; // one finger at a time
+    if (e.button > 0 || this.drag || this.el.querySelector('.promo')) return; // one finger at a time
     const s = this.at(e); if (s < 0) return;
     if (this.o.onNote) this.o.onNote(''); // the last note was about something else
     if (this.o.onTap && this.o.onTap(sqn(s))) return;

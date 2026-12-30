@@ -4,7 +4,7 @@ const C = self.Chess, K = self.Coach, St = self.Store, V = self.Voice, R = self.
 const $ = (q, e) => (e || document).querySelector(q), app = $('#app'), sheet = $('#sheet');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const rich = s => esc(s).replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, t, l) => `<a class="term" role="button" tabindex="0" data-term="${t.toLowerCase()}">${l || t}</a>`);
-const ICON = { flame: '<path d="M12 3c1 4 5 5.500 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.500 1 2 1.500 2C11 8 10.500 5.500 12 3z"/>', play: '<path d="M8 5l11 7-11 7z"/>', inf: '<path d="M7 9a3 3 0 1 0 0 6c3 0 7-6 10-6a3 3 0 1 1 0 6c-3 0-7-6-10-6z"/>', book: '<path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', redo: '<path d="M5 12a7 7 0 1 0 2-5M7 3v4h4"/>', bulb: '<path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 2H9s0-1-1-2z"/>', back: '<path d="M15 5l-7 7 7 7"/>', gear: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', next: '<path d="M9 5l7 7-7 7"/>', check: '<path d="M5 13l4 4L19 7"/>', share: '<path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/>', plus: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>', dot: '<circle cx="12" cy="12" r="7"/>', chat: '<path d="M5 5h14v10H11l-4 4v-4H5z"/>', say: '<path d="M4 10v4h3l5 4V6L7 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>' };
+const ICON = { home: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>', bot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9.5 13v1M14.5 13v1M2.5 13v2M21.5 13v2"/>', flame: '<path d="M12 3c1 4 5 5.500 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.500 1 2 1.500 2C11 8 10.500 5.500 12 3z"/>', play: '<path d="M8 5l11 7-11 7z"/>', inf: '<path d="M7 9a3 3 0 1 0 0 6c3 0 7-6 10-6a3 3 0 1 1 0 6c-3 0-7-6-10-6z"/>', book: '<path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', redo: '<path d="M5 12a7 7 0 1 0 2-5M7 3v4h4"/>', bulb: '<path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 2H9s0-1-1-2z"/>', back: '<path d="M15 5l-7 7 7 7"/>', gear: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', next: '<path d="M9 5l7 7-7 7"/>', check: '<path d="M5 13l4 4L19 7"/>', share: '<path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/>', plus: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>', dot: '<circle cx="12" cy="12" r="7"/>', chat: '<path d="M5 5h14v10H11l-4 4v-4H5z"/>', say: '<path d="M4 10v4h3l5 4V6L7 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>' };
 const ic = (n, c) => `<svg class="ic ${c || ''}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 
 /* ---------- background workers (built from blobs so they work from app assets) ---------- */
@@ -87,7 +87,7 @@ document.addEventListener('click', e => {
 }, true);
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-term]'); if (t) { const g = GLOSSARY[t.dataset.term]; if (g) openSheet(g[0], g[1], [['Got it', null, 'pri']]); return; }
-  const g = e.target.closest('[data-go]'); if (g) location.hash = g.dataset.go;
+  const g = e.target.closest('[data-go]'); if (g) { if (side.contains(g) && location.hash === '#' + g.dataset.go) route(); else location.hash = g.dataset.go; }
   if (e.target.closest('[data-back]')) back();
   if (e.target.closest('[data-say-it]')) sayIt();
 });
@@ -97,6 +97,27 @@ function track() { const h = location.hash || '#home', s = history.state; if (s 
 const swap = h => { if (at > 0 && stack[at - 1] === h) return history.back(); if ((location.hash || '#home') === h) return route(); swapping = true; location.replace(h); };
 const back = () => { if (at > 0) history.back(); else swap('#home'); };
 
+/* ---------- computers: a menu at the side, and keys ---------- */
+const side = $('#side', document), MENU = [['home', 'home', 'Home'], ['solve', 'play', 'Puzzles'], ['play', 'bot', 'Play a bot'], ['lessons', 'book', 'Lessons'], ['themes', 'target', 'Themes'], ['review', 'redo', 'Mistakes'], ['report', 'chat', "Coach's report"], ['settings', 'gear', 'Settings']];
+const UNDER = { game: 'play', past: 'play', lesson: 'lessons', words: 'lessons', theme: 'themes', again: 'review', moment: 'report', stats: 'home', endless: 'solve', voice: 'settings', credits: 'settings', license: 'settings' };
+function menu(n) {
+  side.hidden = !S.started; const d = St.due().length, on = UNDER[n] || n;
+  side.innerHTML = `<div class="logo"><img alt="" src="rookling.svg"><span>Rookling</span></div>` + MENU.map(m => `<button data-go="${m[0]}" title="${m[2]}" ${m[0] === on ? 'aria-current="page"' : ''}>${ic(m[1])}<span>${m[2]}</span>${m[0] === 'review' && d ? `<b>${d}</b>` : ''}</button>`).join('');
+}
+const KEYS = [['Left and right arrows', 'Step through moves'], ['Enter', 'The main button, such as Next puzzle'], ['H', 'Hint'], ['U', 'Undo in a bot game'], ['Esc', 'Close a message'], ['?', 'Show this list']];
+const showKeys = () => { openSheet('Keyboard shortcuts', '', [['Got it', null, 'pri']]); const d = document.createElement('div'); d.className = 'keys'; d.innerHTML = KEYS.map(k => `<div><kbd>${k[0]}</kbd><span>${k[1]}</span></div>`).join(''); sheet.querySelector('.foot').before(d); };
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || !sheet.hidden || !S.started || e.target.closest && e.target.closest('input,textarea')) return;
+  const press = q => { const b = $(q); if (b && !b.disabled) { e.preventDefault(); b.click(); return true; } return false; }, k = e.key.toLowerCase();
+  if (k === 'arrowleft' || k === 'arrowright') {
+    const st = [...app.querySelectorAll('.steps button')], i = st.findIndex(b => b.classList.contains('on')), to = st[i + (k === 'arrowleft' ? -1 : 1)];
+    if (st.length) { e.preventDefault(); if (to) to.click(); } else if (!press(k === 'arrowleft' ? '[data-a]' : '[data-z]') && !e.repeat) press(k === 'arrowleft' ? '[data-p]' : '[data-n]');
+  } else if (e.repeat) return;
+  else if (k === 'enter') { if (!e.target.closest || !e.target.closest('button,a,summary')) press('.foot .pri'); }
+  else if (k === 'h') press('[data-h]');
+  else if (k === 'u') press('[data-u]');
+  else if (k === '?') { e.preventDefault(); showKeys(); }
+});
 /* ---------- router ---------- */
 let token = 0;
 function route() {
@@ -111,7 +132,7 @@ function broken() {
 function render() {
   const h = location.hash.slice(1) || 'home', [n, a] = h.split('/'); token++; closeSheet(); waiting = null; V.leave();
   document.body.dataset.board = S.set.board; document.body.dataset.text = S.set.text;
-  if (needsInstall) return install();
+  menu(n); if (needsInstall) return install();
   if (!S.started) return hello();
   ({ home, solve: () => puzzle('rated'), endless: () => puzzle('endless'), theme: () => THEME_INFO[a] ? puzzle('theme', a) : themes(), review: () => puzzle('review'), again: () => puzzle('early'), themes, play, game, lessons, lesson: () => lesson(a), stats, settings, voice, words, past: () => game(S.games[+a]), report, moment: () => moment(+a), credits, license: () => license(a) }[n] || home)();
   pump();
@@ -147,7 +168,7 @@ function home() {
   <button class="rate" data-go="stats">${S.set.rated ? `<div class="num">${S.rating}</div><small>${S.played ? `rating${ch ? `, ${ch > 0 ? 'up' : 'down'} ${Math.abs(ch)} this week` : ''}` : 'your level, which moves as you play'}</small>${S.hist.length > 2 ? line(S.hist.slice(-40), 90) : ''}` : `<div class="num">${S.solved}</div><small>${S.solved === 1 ? 'puzzle' : 'puzzles'} played, just for fun</small>`}</button>
   <button class="rep" data-go="report">${ic('chat')}Your coach's report${ic('next')}</button>
   <div class="grid">${nl && !d ? `<button class="tile" data-go="solve">${ic('play')}Puzzles<span>${S.cur ? 'Carry on with yours' : 'Try one any time'}</span></button>` : `<button class="tile" data-go="review">${ic('redo')}Mistakes<span>${d ? d + ' ready to retry' : S.review.length ? 'None due today' : 'Nothing to fix yet'}</span></button>`}<button class="tile" data-go="themes">${ic('target')}Themes<span>${THEMES.reduce((n, g) => n + g[1].length, 0)} skills to train</span></button>
-  <button class="tile" data-go="lessons">${ic('book')}Lessons<span>${nl ? 'Next: ' + nl.title : `${dn} of ${LESSONS.length} done`}</span></button><button class="tile" data-go="endless">${ic('inf')}Endless<span>Made on your phone</span></button></div>
+  <button class="tile" data-go="lessons">${ic('book')}Lessons<span>${nl ? 'Next: ' + nl.title : `${dn} of ${LESSONS.length} done`}</span></button><button class="tile" data-go="endless">${ic('inf')}Endless<span>Made on your device</span></button></div>
   <div class="foot"><button data-go="${S.game ? 'game' : 'play'}">${S.game ? 'Resume game' : 'Play a bot'}</button>${nl ? `<button class="pri" data-go="lesson/${nl.id}">${ic('book')}Next lesson</button>` : d && !S.cur ? `<button class="pri" data-go="review">${ic('redo')}Retry ${d > 1 ? d + ' mistakes' : 'a mistake'}</button>` : `<button class="pri" data-go="solve">${ic('play')}${S.cur ? 'Continue puzzle' : 'Solve puzzles'}</button>`}</div></div>`;
   $('[data-mode]').onclick = () => S.set.rated
     ? openSheet('Switch to casual?', `Puzzles and bot games stop changing your rating, and the numbers are hidden. Your rating of ${S.rating} is kept for whenever you want it back.`, [['Stay rated'], ['Go casual', () => { setRated(false); route(); }, 'pri']])
@@ -176,7 +197,7 @@ function puzzle(mode, theme, any) {
   if (p) lastId = p.id;
   if (!p) {
 
-    app.innerHTML = `<div class="scr">${bar(mode === 'theme' ? themeName(theme) : 'Endless')}<div class="wait"><div class="spin"></div><div><b>Making a new puzzle</b><br><span class="dim">Your phone is playing through games to find one. This can take a few seconds.</span></div></div></div>`;
+    app.innerHTML = `<div class="scr">${bar(mode === 'theme' ? themeName(theme) : 'Endless')}<div class="wait"><div class="spin"></div><div><b>Making a new puzzle</b><br><span class="dim">Your device is playing through games to find one. This can take a few seconds.</span></div></div></div>`;
     const since = Date.now(); waiting = () => { if (!live()) return; const late = Date.now() - since > 10000, ok = mode === 'theme' ? S.queue.some(q => q.themes.includes(theme)) : S.queue.some(q => late || St.near(q)); if (ok) { waiting = null; puzzle(mode, theme, late); } }; pump(); setTimeout(() => { if (waiting) waiting(); }, 10100);
     return;
   }
@@ -290,12 +311,19 @@ function game(old) {
   const g = old || S.game; if (!g || !g.moves) return swap('#play');
   const tk = ++token, live = () => tk === token && state !== 'over', b = BOTS.find(x => x.id === g.bot) || BOTS[0];
   let pos = self.Bot.replay(g.moves), state = 'you', clues = null, hintN = 0;
-  app.innerHTML = `<div class="scr pz">${bar(b.name, '', 1)}<div class="bwrap"><div></div></div><div class="taken"></div><div class="panel" aria-live="polite"></div><div class="foot"></div></div>`;
+  app.innerHTML = `<div class="scr pz">${bar(b.name, '', 1)}<div class="bwrap"><div></div></div><div class="taken"></div><div class="moves" role="group" aria-label="Moves"></div><div class="panel" aria-live="polite"></div><div class="foot"></div></div>`;
+  let jump = null; // set once the game is over, so the move list can be clicked
   const board = new self.Board($('.bwrap>div'), { onMove, onNote: note, confirm: true, onBlocked: () => {} }), panel = $('.panel'), foot = $('.foot');
   self.__gm = { board, g, get state() { return state; } };
   const show = (h, cls, ps) => { panel.innerHTML = `<h2 class="${cls || ''}">${h}</h2>` + ps.map(t => `<p class="${t.tip ? 'tip' : ''}">${rich(t.tip || t)}</p>`).join(''); panel.scrollTop = 0; };
   const sound = m => (pos.captured(m) ? fx.take : fx.move)();
-  function material(q = pos, list = g.moves) { let d = 0; for (const s of q.pieces(1)) d += C.POINTS[q.b[s]]; for (const s of q.pieces(-1)) d -= C.POINTS[-q.b[s]]; d *= g.you; $('.bar .r').textContent = d ? (d > 0 ? `You +${d}` : `${b.name} +${-d}`) : 'Even'; taken(list); }
+  function material(q = pos, list = g.moves) { let d = 0; for (const s of q.pieces(1)) d += C.POINTS[q.b[s]]; for (const s of q.pieces(-1)) d -= C.POINTS[-q.b[s]]; d *= g.you; $('.bar .r').textContent = d ? (d > 0 ? `You +${d}` : `${b.name} +${-d}`) : 'Even'; taken(list); moveList(list.length); }
+  function moveList(at) {
+    const box = $('.moves'), q = new C.Position(), t = g.moves.map(u => { const m = q.fromUci(u), s = q.san(m); q.make(m); return s; }), tag = jump ? 'button' : 'span'; let h = '';
+    t.forEach((s, i) => { h += (i % 2 ? '' : `<i>${i / 2 + 1}</i>`) + `<${tag} data-mv="${i + 1}" class="${i + 1 === at ? 'on' : ''}${g.notes[i] ? ' slip' : ''}">${s}</${tag}>`; });
+    box.innerHTML = h; if (jump) box.querySelectorAll('[data-mv]').forEach(b => { b.onclick = () => jump(+b.dataset.mv); });
+    const on = $('.on', box); if (on) box.scrollTop = on.offsetTop - box.offsetTop - box.clientHeight / 2 + 14;
+  }
   function taken(p) { // what each side has captured, counted from the moves so promotions do not confuse it
     const q = new C.Position(), mine = [], theirs = [];
     for (const u of p) { const m = q.fromUci(u), c = q.captured(m); if (c) (q.t === g.you ? mine : theirs).push(c); q.make(m); }
@@ -366,7 +394,7 @@ function game(old) {
     const wins = (S.bots[b.id] || [0])[0], up = b.id !== 'adapt' && res === 'win' && wins > 1 && BOTS[BOTS.indexOf(b) + 1];
     const more = (h, top) => { const d = document.createElement('div'); d.className = 'mt more'; d.innerHTML = h; if (top) $('h2', panel).after(d); else panel.append(d); return d; };
     const ply = k => { // k = moves already played
-      state = 'over'; board.on = false; material(self.Bot.replay(g.moves.slice(0, k)), g.moves.slice(0, k));
+      jump = ply; state = 'over'; board.on = false; material(self.Bot.replay(g.moves.slice(0, k)), g.moves.slice(0, k));
       const p = self.Bot.replay(g.moves.slice(0, k)); board.set(p.fen(), g.you < 0); const l = g.moves[k - 1]; if (l) board.cls('last', [l.slice(0, 2), l.slice(2, 4)]);
       if (k === n) { show(title + (won === null ? '' : `<span class="delta ${won < 0 ? 'bad' : 'good'}">${won < 0 ? '−' + -won : '+' + won} <span class="dim">${S.rating}</span></span>`), res === 'loss' ? 'bad' : 'good', [...intro, { tip: sum }, ...(up ? [{ tip: `You have beaten ${b.name} ${wins} times. ${up.name} is the next step up.` }] : [])]); if (!S.game) { const d = more(`<button data-re>Rematch</button><button data-pick>${up ? 'Play ' + up.name : 'Choose a bot'}</button>`, 1); $('[data-re]', d).onclick = () => begin(b.id, -g.you); $('[data-pick]', d).onclick = () => up ? setup(up) : swap('#play'); } }
       else if (k && g.notes[k - 1]) { const x = g.notes[k - 1]; board.cls('bad', [l.slice(2, 4)]); if (x.reply) board.arrows([[x.reply.slice(0, 2), x.reply.slice(2, 4)]], '#ff6f61'); show(`Your move ${Math.ceil(k / 2)}`, 'bad', [x.head, ...x.text]); $('button', more('<button>Find a better move</button>', 1)).onclick = () => better(k); }
@@ -509,7 +537,7 @@ const BOARDS = [['slate', 'Slate', '#a9b6cb', '#5a6b89'], ['wood', 'Wood', '#ecd
 const refocus = (k, v) => { const n = [...app.querySelectorAll(`[data-${k}]`)].find(b => b.dataset[k] === v); if (n) n.focus({ preventScroll: true }); };
 const secs = new Set(['sound']); // groups that are open
 function settings() {
-  const b = BOARDS.find(x => x[0] === S.set.board), src = [['mix', 'Mix', 'Real games plus some generated ones'], ['real', 'Real games', 'Positions people actually played'], ['gen', 'Generated', 'Only puzzles made on your phone']];
+  const b = BOARDS.find(x => x[0] === S.set.board), src = [['mix', 'Mix', 'Real games plus some generated ones'], ['real', 'Real games', 'Positions people actually played'], ['gen', 'Generated', 'Only puzzles made on your device']];
   const tog = (k, t, d) => `<button class="row ${S.set[k] ? 'on' : ''}" data-tog="${k}" role="switch" aria-checked="${S.set[k]}"><div>${t}${d ? `<span>${d}</span>` : ''}</div><div class="tog"></div></button>`;
   const vol = (k, t) => `<label class="vol"><span>${t}</span><b aria-hidden="true">${S.set[k] || 'Off'}</b><input type="range" min="0" max="100" step="5" aria-label="${t} volume" value="${S.set[k]}" style="--v:${S.set[k]}%" data-vol="${k}"></label>`;
   const nameOf = (l, k) => (l.find(x => (x[0] || x.id) === S.set[k]) || l[0]), tracks = [{ id: 'mix', name: 'Mix', sub: 'All of them, one after another' }, ...self.Sound.TRACKS];
@@ -520,6 +548,7 @@ function settings() {
   ${box('look', 'Board and pieces', `${nameOf(PIECES, 'pieces')[1]} pieces, ${b[1].toLowerCase()} board`, `<h3>Pieces</h3><div class="opts">${PIECES.map(p => `<button data-set="pieces:${p[0]}" aria-pressed="${S.set.pieces === p[0]}" class="${S.set.pieces === p[0] ? 'on' : ''}"><span class="sw"><s style="background:url(pieces/${p[0]}/wN.svg) 0/100% 100%,${b[3]}"></s><s style="background:url(pieces/${p[0]}/bN.svg) 0/100% 100%,${b[2]}"></s></span>${p[1]}</button>`).join('')}</div><h3>Board</h3><div class="opts">${BOARDS.map(x => `<button data-set="board:${x[0]}" aria-pressed="${S.set.board === x[0]}" class="${S.set.board === x[0] ? 'on' : ''}"><span class="sw"><s style="background:${x[2]}"></s><s style="background:${x[3]}"></s></span>${x[1]}</button>`).join('')}</div>`)}
   ${box('puz', 'Rating and puzzles', `${S.set.rated ? 'Rated' : 'Casual'}, ${nameOf(src, 'source')[1].toLowerCase()} puzzles`, `${tog('rated', 'Rating', 'Puzzles and bot games change it. Turn off to play just for fun, and it is kept')}<h3>Puzzles under "Solve puzzles"</h3>${src.map(s => `<button class="row" aria-pressed="${S.set.source === s[0]}" data-set="source:${s[0]}">${S.set.source === s[0] ? ic('check', 'done') : ic('dot', 'dim')}<div>${s[1]}<span>${s[2]}</span></div></button>`).join('')}`)}
   ${box('prog', 'Your progress', 'Move to another device, or start over', `<p class="dim">Copy your progress here, then paste it on the other device.</p><div class="mt"><button data-exp>Copy progress</button><button data-imp>Paste progress</button></div><br><button data-reset>Reset all progress</button>`)}
+  ${matchMedia('(hover:hover) and (pointer:fine)').matches ? `<button class="row" data-keys><div>Keyboard shortcuts<span>Play faster without reaching for the mouse</span></div>${ic('next')}</button>` : ''}
   <h3>About</h3><p class="dim">Works fully offline. Rookling never sends anything anywhere. ${self.NativeVoice ? 'If your phone backs up its apps, your progress is part of that backup.' : 'Your progress stays on this device.'}</p><button class="row" data-go="credits"><div>Credits and licences<span>The people whose work is in this app</span></div>${ic('next')}</button></div></div>`;
   app.querySelectorAll('.sec').forEach(x => x.ontoggle = () => { if (x.open) secs.add(x.dataset.sec); else secs.delete(x.dataset.sec); });
   app.querySelectorAll('[data-set]').forEach(x => x.onclick = () => { const [k, v] = x.dataset.set.split(':'), y = $('.scroll').scrollTop; S.set[k] = v; St.save(); document.body.dataset.board = S.set.board; document.body.dataset.text = S.set.text; if (k === 'track' && !S.set.music) S.set.music = 50; St.save(); settings(); $('.scroll').scrollTop = y; self.Sound.sync(); refocus('set', k + ':' + v); });
@@ -530,6 +559,7 @@ function settings() {
     x.onchange = () => { St.save(); if (off) { off = false; return; } if (x.dataset.vol === 'sfx') fx.move(); if (x.dataset.vol === 'speech') { if (+x.value) V.sample(); else V.stop(); } };
   });
   app.querySelectorAll('[data-tog]').forEach(x => x.onclick = () => { const k = x.dataset.tog, y = $('.scroll').scrollTop; if (k === 'rated') setRated(!S.set.rated); else S.set[k] = !S.set[k]; St.save(); settings(); $('.scroll').scrollTop = y; fx.good(); refocus('tog', k); });
+  const kb = $('[data-keys]'); if (kb) kb.onclick = showKeys;
   $('[data-exp]').onclick = async () => {
     const t = St.exportCode(); let ok = false;
     try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); try { ok = document.execCommand('copy'); } catch (x) { /* not allowed */ } a.remove(); }
