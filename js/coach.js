@@ -138,7 +138,7 @@ function describe(pos, m, opt) {
   if (mPromo(m)) { tags.push('promotion'); out.push(`The pawn reached the last rank and [[promotion|promoted]] to a ${NAMES[mPromo(m)]}.`); }
   if (c) {
     const defended = after.attackers(to, -t).length > 0;
-    if (!defended) { tags.push('hangingPiece'); out.push(`It takes a ${NAMES[c]} that nothing protects any more, so it is free ([[hanging piece]]).`); }
+    if (!defended) { tags.push('hangingPiece'); out.push(`It takes a ${NAMES[c]} that nothing protects anymore, so it is free ([[hanging piece]]).`); }
     else if (see >= 80 && VAL[a] < VAL[c]) out.push(`${w.S} give${you ? '' : 's'} up at most a ${NAMES[a]} (${C.POINTS[a] || '-'}) for a ${NAMES[c]} (${C.POINTS[c]}), a [[piece values|winning trade]].`);
     else if (see >= 80) out.push(canWin(after, to) > 0 || after.moves().some(x => mTo(x) === to) ? `It wins material: ${w.s} come${you ? '' : 's'} out ahead after all the captures on ${sqn(to)}.` : `The ${NAMES[c]} looks protected, but its defender cannot actually recapture.`);
     else if (see > -80) out.push(`It trades a ${NAMES[a]} for a ${NAMES[c]}.`);
@@ -272,7 +272,7 @@ function explainWrong(pos, m, best, S, opt) {
     text.push(`After this, your opponent plays ${rw}.`);
     if (wasDef && !after.attackers(rTo, t).length) text.push(`Your ${NAMES[a]} was the piece protecting ${sqn(rTo)}. Once it moved away, the ${NAMES[rc]} there was left [[hanging piece|hanging]].`);
     else if (wasAtt) text.push(`Your ${NAMES[rc]} on ${sqn(rTo)} was already under attack, and this move did nothing about it.`);
-    else if (!pos.attackers(rTo, -t).includes(rf) && after.attackers(rTo, -t).includes(rf)) text.push(`Moving your ${NAMES[a]} opened the line towards your ${at(after, rTo)}.`);
+    else if (!pos.attackers(rTo, -t).includes(rf) && after.attackers(rTo, -t).includes(rf)) text.push(`Moving your ${NAMES[a]} opened the line toward your ${at(after, rTo)}.`);
     else text.push(`That costs you about ${worth(-net)}.`);
     text.push('Look at which of your pieces are attacked, and whether they have enough protection, before you move.');
     return done('losesOther');
@@ -287,7 +287,7 @@ function explainWrong(pos, m, best, S, opt) {
     text.push(`You would end up losing about ${worth(-net)}.`);
     return done('tactic');
   }
-  if (v - st < -200) { text.push(`After this, your opponent plays ${rw}. Nothing is taken straight away, but your position gets harder from here.`, 'Try to picture the next few moves for both sides before you decide.'); return done('missed'); }
+  if (v - st < -200) { text.push(`After this, your opponent plays ${rw}. Nothing is taken right away, but your position gets harder from here.`, 'Try to picture the next few moves for both sides before you decide.'); return done('missed'); }
   // Not losing anything: it just misses the chance.
   const gain = net >= 80 && v - st >= 40;
   if (gain) text.push(`This should win you ${worth(net)}, so it is not a bad move. But the position offers more than that.`);

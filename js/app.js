@@ -14,6 +14,7 @@ async function startWorkers() {
   const [e, c, g, b] = await Promise.all(['engine.js', 'coach.js', 'generator.js', 'bot.js'].map(get));
   const mk = src => new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
   mkStudy = async () => { const [p, book] = await Promise.all([get('profile.js'), get('../data/openings.txt')]), w = mk(e + '\n' + c + '\n' + b + '\n' + p + '\nconst S=new Chess.Searcher();onmessage=e=>{const d=e.data;if(d.book){Profile.loadBook(d.book);return}let r=null;try{r=Profile.analyse(d,S)}catch(x){}postMessage({id:d.when,r})}'); w.postMessage({ book }); return w; };
+  mkMatch = async () => { const [p, t, book] = await Promise.all([get('profile.js'), get('match.js'), get('../data/openings.txt')]), w = mk(e + '\n' + c + '\n' + p + '\n' + t + '\nonmessage=e=>{const d=e.data;Profile.loadBook(d.book);const S=new Chess.Searcher(),it=Match.run(d.g,S);let r;while(!(r=it.next()).done)postMessage({x:r.value});postMessage({r:r.value})}'); return [w, book]; };
   coachW = mk(e + '\n' + c + '\n' + b + `\nconst S=new Chess.Searcher();onmessage=e=>{const d=e.data;try{if(d.game){const p=Bot.replay(d.game);let r=null;if(d.ask==='review')r=Bot.review(p,p.fromUci(d.m),S);else if(d.ask==='best')r=Bot.bestMove(p,S);else{const x=Bot.pick(p,d.lvl,S);r={m:p.uci(x.m),v:x.v}}return postMessage({id:d.id,r})}const p=new Chess.Position(d.fen);postMessage({id:d.id,r:Coach.explainWrong(p,p.fromUci(d.m),d.best,S)})}catch(x){postMessage({id:d.id,fail:1})}}`);
   coachW.onmessage = ev => { const f = calls.get(ev.data.id); calls.delete(ev.data.id); if (f) f(ev.data); };
   coachW.onerror = () => { coachW = null; for (const f of calls.values()) f({ fail: 1 }); calls.clear(); };
@@ -40,6 +41,20 @@ function study(tick) {
   })();
 }
 let studyTick = null;
+/* Works out the match analysis for one game. Gives null if the player leaves or it fails. */
+let mkMatch = null;
+async function lookBack(g, live, tick) {
+  const d = { bot: g.bot, you: g.you, moves: g.moves, notes: g.notes, result: g.result }; let w = null;
+  try {
+    const [k, book] = await mkMatch(); w = k; // the background worker does it if there is one
+    const r = await new Promise((res, rej) => { const stop = setInterval(() => { if (!live()) { clearInterval(stop); res(null); } }, 300); w.onerror = rej; w.onmessage = e => { if (e.data.r) { clearInterval(stop); res(e.data.r); } else tick(e.data.x); }; w.postMessage({ g: d, book }); });
+    w.terminate(); return r;
+  } catch (e) { if (w) w.terminate(); }
+  try {
+    const it = self.Match.run(d, new C.Searcher(), { depth: 4, ms: 80 });
+    for (;;) { await new Promise(r => setTimeout(r, 12)); if (!live()) return null; const r = it.next(); if (r.done) return r.value; tick(r.value); }
+  } catch (e) { return null; }
+}
 let waiting = null;
 function pump() { if (genW) genW.postMessage({ on: S.started && !document.hidden && !location.hash.startsWith('#game') && (S.queue.length < 16 || !!waiting), min: St.level() - 350 }); }
 const fresh = () => { if (self.appReady && !document.hidden && sheet.hidden && (location.hash.slice(1) || 'home') === 'home') route(); };
@@ -172,7 +187,7 @@ function home() {
   <div class="foot"><button data-go="${S.game ? 'game' : 'play'}">${S.game ? 'Resume game' : 'Play a bot'}</button>${nl ? `<button class="pri" data-go="lesson/${nl.id}">${ic('book')}Next lesson</button>` : d && !S.cur ? `<button class="pri" data-go="review">${ic('redo')}Retry ${d > 1 ? d + ' mistakes' : 'a mistake'}</button>` : `<button class="pri" data-go="solve">${ic('play')}${S.cur ? 'Continue puzzle' : 'Solve puzzles'}</button>`}</div></div>`;
   $('[data-mode]').onclick = () => S.set.rated
     ? openSheet('Switch to casual?', `Puzzles and bot games stop changing your rating, and the numbers are hidden. Your rating of ${S.rating} is kept for whenever you want it back.`, [['Stay rated'], ['Go casual', () => { setRated(false); route(); }, 'pri']])
-    : openSheet('Switch to rated?', `Puzzles and bot games count towards your rating again, starting from ${S.rating}, right where you left it.`, [['Stay casual'], ['Go rated', () => { setRated(true); route(); }, 'pri']]);
+    : openSheet('Switch to rated?', `Puzzles and bot games count toward your rating again, starting from ${S.rating}, right where you left it.`, [['Stay casual'], ['Go rated', () => { setRated(true); route(); }, 'pri']]);
 }
 function setRated(on) { if (!on && S.set.rated) S.level = Math.max(S.level || 0, S.rating); S.set.rated = on; St.save(); }
 function line(h, H) {
@@ -189,7 +204,7 @@ function puzzle(mode, theme, any) {
     const d = St.due(); if (!d.length && rev && rev.n) { const { n, ok } = rev; rev = null; return empty('Mistakes', 'All done for today', `You went back over ${n === 1 ? 'one mistake' : n + ' mistakes'}${ok ? `, and ${ok === n ? n === 1 ? 'got it right first time' : 'got them all right first time' : ok === 1 ? 'one was right first time' : ok + ' were right first time'}` : ''}. ${n === 1 ? 'It returns' : 'They return'} in a few days, so the idea sticks.`); }
     if (!d.length) return empty('Mistakes', S.review.length ? 'Nothing is due today' : 'No mistakes to review', S.review.length ? `${S.review.length} ${S.review.length > 1 ? 'puzzles come' : 'puzzle comes'} back over the next days. Spacing them out is what makes the idea stick.` : 'Puzzles you get wrong are saved here and come back after 1, 3, 7, 16 and 35 days.');
     p = d[0].p; rev = rev || { n: 0, ok: 0 };
-  } else if (mode === 'early') { // practise saved mistakes before they are due
+  } else if (mode === 'early') { // practice saved mistakes before they are due
     if (!S.review.length) return swap('#review');
     const c = S.review.filter(x => x.p.id !== lastId); p = (c.length ? c : S.review)[Math.random() * (c.length || 1) | 0].p;
   } else p = mode === 'rated' && S.cur ? S.cur.p : St.next(mode, theme, any);
@@ -279,7 +294,7 @@ function puzzle(mode, theme, any) {
   }
 }
 const themeName = t => { for (const [, l] of THEMES) for (const x of l) if (x[0] === t) return x[1]; return t; };
-function empty(title, h, t) { app.innerHTML = `<div class="scr">${bar(title)}<div class="wait"><div><h2>${esc(h)}</h2><br><span class="dim">${esc(t)}</span></div></div><div class="foot">${title === 'Mistakes' && S.review.length ? '<button data-go="again">Practise now</button>' : ''}<button class="pri" data-go="solve">Solve puzzles</button></div></div>`; }
+function empty(title, h, t) { app.innerHTML = `<div class="scr">${bar(title)}<div class="wait"><div><h2>${esc(h)}</h2><br><span class="dim">${esc(t)}</span></div></div><div class="foot">${title === 'Mistakes' && S.review.length ? '<button data-go="again">Practice now</button>' : ''}<button class="pri" data-go="solve">Solve puzzles</button></div></div>`; }
 
 /* ---------- playing against bots ---------- */
 const { BOTS } = self.Bot, botPic = b => `<img class="bp" alt="" src="pieces/${S.set.pieces}/${b.pc}.svg">`;
@@ -320,7 +335,7 @@ function game(old) {
   function material(q = pos, list = g.moves) { let d = 0; for (const s of q.pieces(1)) d += C.POINTS[q.b[s]]; for (const s of q.pieces(-1)) d -= C.POINTS[-q.b[s]]; d *= g.you; $('.bar .r').textContent = d ? (d > 0 ? `You +${d}` : `${b.name} +${-d}`) : 'Even'; taken(list); moveList(list.length); }
   function moveList(at) {
     const box = $('.moves'), q = new C.Position(), t = g.moves.map(u => { const m = q.fromUci(u), s = q.san(m); q.make(m); return s; }), tag = jump ? 'button' : 'span'; let h = '';
-    t.forEach((s, i) => { h += (i % 2 ? '' : `<i>${i / 2 + 1}</i>`) + `<${tag} data-mv="${i + 1}" class="${i + 1 === at ? 'on' : ''}${g.notes[i] ? ' slip' : ''}">${s}</${tag}>`; });
+    t.forEach((s, i) => { h += (i % 2 ? '' : `<i>${i / 2 + 1}</i>`) + `<${tag} data-mv="${i + 1}" class="${i + 1 === at ? 'on' : ''}${g.notes[i] || jump && g.an && self.Match.grade(g.an.d[i]) > 2 ? ' slip' : ''}">${s}</${tag}>`; });
     box.innerHTML = h; if (jump) box.querySelectorAll('[data-mv]').forEach(b => { b.onclick = () => jump(+b.dataset.mv); });
     const on = $('.on', box); if (on) box.scrollTop = on.offsetTop - box.offsetTop - box.clientHeight / 2 + 14;
   }
@@ -358,7 +373,7 @@ function game(old) {
   async function judge(before, u) {
     state = 'check'; board.on = false; foot.innerHTML = ''; show(`${b.name} is thinking`, '', []);
     const r = await engine({ game: before, ask: 'review', m: u }); if (!live()) return;
-    if (r) { g.notes[before.length] = { head: r.head, text: r.text, reply: r.reply, loss: r.loss }; St.save(); }
+    if (r) { g.notes[before.length] = { head: r.head, text: r.text, reply: r.reply, loss: r.loss, kind: r.kind }; St.save(); }
     if (r && S.coach) {
       state = 'warn'; buzz([25, 60, 25]); board.cls('bad', [u.slice(2, 4)]); if (r.reply) board.arrows([[r.reply.slice(0, 2), r.reply.slice(2, 4)]], '#ff6f61');
       show(r.kind === 'missed' ? 'There was something better' : 'Careful', 'bad', [r.head, ...r.text.slice(0, -1), { tip: r.text[r.text.length - 1] }]);
@@ -383,22 +398,46 @@ function game(old) {
     state = 'over'; board.on = false; if (g.moves.length > 1) { const d = St.recordGame(self.Bot.ratingOf(b, S.echo), res, g.undo); if (S.set.rated) won = d; } const r = S.bots[b.id] = S.bots[b.id] || [0, 0, 0]; r[res === 'win' ? 0 : res === 'draw' ? 1 : 2]++;
     if (b.id === 'adapt') { S.echo = self.Bot.afterGame(S.echo, res, g.undo > 2, S.lost || 0); S.lost = res === 'loss' ? (S.lost || 0) + 1 : 0; }
     S.days[St.day()] = S.days[St.day()] || 1; S.game = null;
-    if (g.moves.length > 1) { S.games.unshift({ bot: b.id, you: g.you, moves: g.moves, notes: g.notes, result: res, why: why || '', when: Date.now() }); S.games.length = Math.min(S.games.length, 10); }
-    St.save(); (res === 'loss' ? fx.bad : fx.win)(); after(res, why); study();
+    if (g.moves.length > 1) { g.result = res; g.why = why || ''; g.when = Date.now(); S.games.unshift({ bot: b.id, you: g.you, moves: g.moves, notes: g.notes, result: res, why: g.why, when: g.when }); S.games.length = Math.min(S.games.length, 10); }
+    St.save(); (res === 'loss' ? fx.bad : fx.win)(); after(res, why); if (g.moves.length < 2) study();
   }
+  const live2 = () => tk === token;
   function after(res, why) { // look back over a finished game
     state = 'over'; board.on = false;
-    const mate = !why, title = res === 'win' ? 'You won' : res === 'loss' ? `${b.name} won` : 'Draw', notes = Object.keys(g.notes).map(Number).sort((a, z) => a - z), n = g.moves.length;
-    const intro = mate ? K.mateText(pos, res === 'win') : [why];
-    const sum = notes.length ? `${notes.length} ${notes.length > 1 ? 'moves are' : 'move is'} worth another look.` : 'No big mistakes. Well played.';
+    const title = res === 'win' ? 'You won' : res === 'loss' ? `${b.name} won` : 'Draw', n = g.moves.length; let notes = [], A = null, where = n;
+    const ready = () => { notes = Object.keys(g.notes).map(Number).sort((a, z) => a - z); A = g.an ? self.Match.summary(g, b.name) : null; }; ready();
     const wins = (S.bots[b.id] || [0])[0], up = b.id !== 'adapt' && res === 'win' && wins > 1 && BOTS[BOTS.indexOf(b) + 1];
     const more = (h, top) => { const d = document.createElement('div'); d.className = 'mt more'; d.innerHTML = h; if (top) $('h2', panel).after(d); else panel.append(d); return d; };
+    const sumUp = () => { // the match analysis
+      const mt = why ? '' : `<details><summary>Why it is checkmate${ic('next')}</summary>${K.mateText(pos, res === 'win').map(t => `<p>${rich(t)}</p>`).join('')}</details>`, M = self.Match;
+      const head = `<h2 class="${res === 'loss' ? '' : 'good'}"><span>${title}</span>${won === null ? '' : `<span class="delta ${won < 0 ? 'bad' : 'good'}">${won < 0 ? '−' + -won : '+' + won} <span class="dim">${S.rating}</span></span>`}</h2>`;
+      if (!A) { panel.innerHTML = head + (n > 1 ? '<p class="dim">Looking through the game for your match analysis.</p><div class="prog"><u></u></div>' : `<p>${esc(why)}</p>`) + mt; return; }
+      const pct = v => v === null ? 'n/a' : v + '%', X = i => (i / n * 320).toFixed(1), Y = v => (92 - v * .84).toFixed(1), pts = A.w.map((v, i) => X(i) + ',' + Y(v)).join(' ');
+      panel.innerHTML = head + `<p>${esc(A.how)} ${esc(A.story)}</p>
+      <h3>Accuracy</h3><div class="acc"><div><b>${pct(A.acc[0])}</b><span>You</span></div><div><b>${pct(A.acc[1])}</b><span>${b.name}</span></div></div>
+      <h3>Who was ahead</h3><div class="adv"><svg viewBox="0 0 320 100" preserveAspectRatio="none" role="img" aria-label="Your winning chances through the game, from ${Math.round(A.w[0])} to ${Math.round(A.w[n])} percent"><polygon points="0,50 ${pts} 320,50"/><path d="M0 50H320"/><polyline points="${pts}"/></svg>${A.cls.map((c, i) => c > 2 && (i % 2 ? -1 : 1) === g.you ? `<i style="left:${X(i + 1) / 3.2}%;top:${Y(A.w[i + 1])}%"></i>` : '').join('')}<span>You ahead</span><span>${b.name} ahead</span></div><p class="dim">Tap the graph to jump to a move.${A.cls.some((c, i) => c > 2 && (i % 2 ? -1 : 1) === g.you) ? ' Dots are your mistakes.' : ''}</p>
+      ${A.keys.length ? `<h3>Moments that mattered</h3>${A.keys.map(k => `<button class="row" data-key="${k.i + 1}"><div>${k.title}, move ${Math.floor(k.i / 2) + 1}<span>${esc(k.text)}</span></div>${ic('next')}</button>`).join('')}` : ''}
+      <h3>Your moves</h3><div class="cnt"><i></i><i>You</i><i>${b.name}</i>${M.LABEL.map((l, i) => `<span class="q${i}">${l}</span><b>${A.count[0][i]}</b><b>${A.count[1][i]}</b>`).join('')}</div>
+      ${A.phases.length > 1 || A.op ? `<h3>Part by part</h3>${A.op ? `<p>Opening played: ${esc(A.op)}.</p>` : ''}${A.phases.length > 1 ? A.phases.map(x => `<div class="hb"><div><span>${x[0]}</span><span>${x[1]}%</span></div><i><u style="width:${x[1]}%"></u></i></div>`).join('') : ''}` : ''}
+      <h3>What to try next</h3>${A.tip ? `<p>${esc(A.tip.d)}</p><button class="sm" data-go="${A.tip.go}">${esc(A.tip.b)}</button>` : `<p>${up ? `You have beaten ${b.name} ${wins} times. ${up.name} is the next step up.` : res === 'win' ? 'There were no big mistakes to work on. Well played.' : 'Your moves held up well. Play another and see if the chances fall your way.'}</p>`}${mt}`;
+      panel.querySelectorAll('[data-key]').forEach(x => { x.onclick = () => ply(+x.dataset.key); });
+      $('.adv', panel).onclick = e => { const r = $('.adv svg').getBoundingClientRect(); ply(Math.max(1, Math.min(n, Math.round((e.clientX - r.left) / r.width * n)))); };
+    };
     const ply = k => { // k = moves already played
-      jump = ply; state = 'over'; board.on = false; material(self.Bot.replay(g.moves.slice(0, k)), g.moves.slice(0, k));
+      jump = ply; where = k; state = 'over'; board.on = false; app.firstElementChild.classList.toggle('sum', k === n); app.firstElementChild.scrollTop = 0;
+      material(self.Bot.replay(g.moves.slice(0, k)), g.moves.slice(0, k));
       const p = self.Bot.replay(g.moves.slice(0, k)); board.set(p.fen(), g.you < 0); const l = g.moves[k - 1]; if (l) board.cls('last', [l.slice(0, 2), l.slice(2, 4)]);
-      if (k === n) { show(title + (won === null ? '' : `<span class="delta ${won < 0 ? 'bad' : 'good'}">${won < 0 ? '−' + -won : '+' + won} <span class="dim">${S.rating}</span></span>`), res === 'loss' ? 'bad' : 'good', [...intro, { tip: sum }, ...(up ? [{ tip: `You have beaten ${b.name} ${wins} times. ${up.name} is the next step up.` }] : [])]); if (!S.game) { const d = more(`<button data-re>Rematch</button><button data-pick>${up ? 'Play ' + up.name : 'Choose a bot'}</button>`, 1); $('[data-re]', d).onclick = () => begin(b.id, -g.you); $('[data-pick]', d).onclick = () => up ? setup(up) : swap('#play'); } }
-      else if (k && g.notes[k - 1]) { const x = g.notes[k - 1]; board.cls('bad', [l.slice(2, 4)]); if (x.reply) board.arrows([[x.reply.slice(0, 2), x.reply.slice(2, 4)]], '#ff6f61'); show(`Your move ${Math.ceil(k / 2)}`, 'bad', [x.head, ...x.text]); $('button', more('<button>Find a better move</button>', 1)).onclick = () => better(k); }
-      else { const q = self.Bot.replay(g.moves.slice(0, Math.max(0, k - 1))), m = k ? q.fromUci(l) : 0; show(k ? `Move ${Math.ceil(k / 2)}` : 'Start of the game', '', k ? [K.words(q, m).replace(/^./, c => c.toUpperCase()) + '.'] : []); }
+      const yours = k > 0 && (k % 2 ? 1 : -1) === g.you, c = A && k ? A.cls[k - 1] : -1, tag = c < 0 ? '' : `<p class="tag q${c}">${self.Match.ONE[c]}</p>`;
+      if (k === n) {
+        sumUp(); panel.scrollTop = 0;
+        if (!S.game) { const d = more(`<button data-re>Rematch</button><button data-pick>${up ? 'Play ' + up.name : 'Choose a bot'}</button>`, 1); $('[data-re]', d).onclick = () => begin(b.id, -g.you); $('[data-pick]', d).onclick = () => up ? setup(up) : swap('#play'); }
+      } else if (k && g.notes[k - 1]) { const x = g.notes[k - 1]; board.cls('bad', [l.slice(2, 4)]); if (x.reply) board.arrows([[x.reply.slice(0, 2), x.reply.slice(2, 4)]], '#ff6f61'); show(`Your move ${Math.ceil(k / 2)}`, '', [x.head, ...x.text]); $('h2', panel).insertAdjacentHTML('afterend', tag); $('button', more('<button>Find a better move</button>', 1)).onclick = () => better(k); }
+      else if (!k) show('Start of the game', '', []);
+      else {
+        const q = self.Bot.replay(g.moves.slice(0, k - 1)), m = q.fromUci(l), d = yours && (c < 0 || c < 2) ? K.describe(q, m) : yours ? null : K.comment(q, m);
+        show(yours ? `Your move ${Math.ceil(k / 2)}` : `${b.name}'s move ${Math.ceil(k / 2)}`, '', [d ? d.head : K.words(q, m).replace(/^./, c => c.toUpperCase()) + '.', ...(d ? d.text.filter(t => !/may have been a mistake/.test(t) || c < 0) : ['Nothing went wrong here. A slightly stronger move was available, and these small ones add up over time.']), ...(!yours && c > 2 ? [{ tip: 'This gave you a chance. Before you look at the next move, see if you can spot it.' }] : [])]);
+        $('h2', panel).insertAdjacentHTML('afterend', tag);
+      }
       const nx = notes.find(x => x + 1 > k);
       foot.innerHTML = `<button data-a ${k ? '' : 'disabled'} aria-label="Previous move">${ic('back')}</button><button data-z ${k < n ? '' : 'disabled'} aria-label="Next move">${ic('next')}</button>${nx !== undefined || (k === n && notes.length) ? '<button class="pri" data-m>' + (k === n ? 'See mistakes' : 'Next mistake') + '</button>' : '<button class="pri" data-new>New game</button>'}`;
       $('[data-a]').onclick = () => ply(k - 1); $('[data-z]').onclick = () => ply(k + 1);
@@ -418,6 +457,11 @@ function game(old) {
       back();
     };
     ply(n);
+    if (!A && n > 1) lookBack(g, live2, x => { const u = $('.prog u'); if (u) u.style.width = Math.round(x * 100) + '%'; }).then(r => {
+      if (r) { g.an = r.an; for (const i in r.notes) if (!g.notes[i]) g.notes[i] = r.notes[i]; const saved = S.games.find(x => x.when && x.when === g.when); if (saved) { saved.an = g.an; saved.notes = g.notes; } St.save(); }
+      if (live2()) { if (r) { ready(); if (state === 'over') { if (where === n) ply(n); else moveList(where); } } else { const e = $('.prog'); if (e) { e.previousElementSibling.textContent = 'The analysis did not finish. Open this game again from Play a bot to retry.'; e.remove(); } } }
+      study();
+    });
   }
   draw();
   if (old) after(g.result, g.why);
@@ -549,7 +593,7 @@ function settings() {
   ${box('puz', 'Rating and puzzles', `${S.set.rated ? 'Rated' : 'Casual'}, ${nameOf(src, 'source')[1].toLowerCase()} puzzles`, `${tog('rated', 'Rating', 'Puzzles and bot games change it. Turn off to play just for fun, and it is kept')}<h3>Puzzles under "Solve puzzles"</h3>${src.map(s => `<button class="row" aria-pressed="${S.set.source === s[0]}" data-set="source:${s[0]}">${S.set.source === s[0] ? ic('check', 'done') : ic('dot', 'dim')}<div>${s[1]}<span>${s[2]}</span></div></button>`).join('')}`)}
   ${box('prog', 'Your progress', 'Move to another device, or start over', `<p class="dim">Copy your progress here, then paste it on the other device.</p><div class="mt"><button data-exp>Copy progress</button><button data-imp>Paste progress</button></div><br><button data-reset>Reset all progress</button>`)}
   ${matchMedia('(hover:hover) and (pointer:fine)').matches ? `<button class="row" data-keys><div>Keyboard shortcuts<span>Play faster without reaching for the mouse</span></div>${ic('next')}</button>` : ''}
-  <h3>About</h3><p class="dim">Works fully offline. Rookling never sends anything anywhere. ${self.NativeVoice ? 'If your phone backs up its apps, your progress is part of that backup.' : 'Your progress stays on this device.'}</p><button class="row" data-go="credits"><div>Credits and licences<span>The people whose work is in this app</span></div>${ic('next')}</button></div></div>`;
+  <h3>About</h3><p class="dim">Works fully offline. Rookling never sends anything anywhere. ${self.NativeVoice ? 'If your phone backs up its apps, your progress is part of that backup.' : 'Your progress stays on this device.'}</p><button class="row" data-go="credits"><div>Credits and licenses<span>The people whose work is in this app</span></div>${ic('next')}</button></div></div>`;
   app.querySelectorAll('.sec').forEach(x => x.ontoggle = () => { if (x.open) secs.add(x.dataset.sec); else secs.delete(x.dataset.sec); });
   app.querySelectorAll('[data-set]').forEach(x => x.onclick = () => { const [k, v] = x.dataset.set.split(':'), y = $('.scroll').scrollTop; S.set[k] = v; St.save(); document.body.dataset.board = S.set.board; document.body.dataset.text = S.set.text; if (k === 'track' && !S.set.music) S.set.music = 50; St.save(); settings(); $('.scroll').scrollTop = y; self.Sound.sync(); refocus('set', k + ':' + v); });
   app.querySelectorAll('[data-vol]').forEach(x => {
@@ -615,12 +659,12 @@ function sayIt() {
 
 /* ---------- credits ---------- */
 const MAKER = 'Bizz'; // the name shown under "Created by"
-const LICENSES = { figtree: 'Figtree licence', chessnut: 'Chessnut licence', celtic: 'Celtic and Fantasy licence', voices: 'Voice licences' };
+const LICENSES = { figtree: 'Figtree license', chessnut: 'Chessnut license', celtic: 'Celtic and Fantasy license', voices: 'Voice licenses' };
 const CREDITS = [
   ['Puzzles', [['Lichess puzzle database', 'Positions from real games played on lichess.org. Public domain (CC0 1.0). This app is not affiliated with Lichess.']]],
   ['Opening names', [['Lichess chess openings', 'Public domain (CC0 1.0).']]],
   ['Chess pieces', [
-    ['RhosGFX', 'Used for Plum, Espresso, Charcoal, Forest and Orange, and as the base for Googly. Most were recoloured. Public domain (CC0 1.0).'],
+    ['RhosGFX', 'Used for Plum, Espresso, Charcoal, Forest and Orange, and as the base for Googly. Most were recolored. Public domain (CC0 1.0).'],
     ['Chessnut by Alexis Luengas', 'Shown as Classic. Apache License 2.0. Unchanged.', 'chessnut'],
     ['Celtic and Fantasy by Maurizio Monge', 'Shown as Carved and Ornate. MIT License. Unchanged.', 'celtic'],
     ['Orbital, Ducks, Snacks and the icon', 'Drawn for this app.']]],
@@ -632,7 +676,7 @@ function credits() {
 }
 async function license(id) {
   if (!LICENSES[id]) return credits();
-  const tk = token, t = await fetch(`licenses/${id}.txt`).then(r => r.text()).catch(() => 'This licence could not be loaded.');
+  const tk = token, t = await fetch(`licenses/${id}.txt`).then(r => r.text()).catch(() => 'This license could not be loaded.');
   if (tk === token) app.innerHTML = `<div class="scr">${bar(LICENSES[id])}<div class="scroll"><p class="lic">${esc(t)}</p></div></div>`;
 }
 

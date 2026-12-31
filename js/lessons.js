@@ -28,7 +28,7 @@ G('The rules', 'king', 'The king', 'One step at a time', [
   { fen: '8/8/8/8/8/8/8/4K3 w - - 0 1', from: 'e1', stars: ['f2', 'g3', 'g4'], text: 'Walk the king to every star.' }]);
 G('The rules', 'knight', 'The knight', 'The jumper', [
   { fen: '8/8/8/8/3N4/8/8/8 w - - 0 1', marks: 'b3 b5 c2 c6 e2 e6 f3 f5'.split(' '), text: 'The knight moves in an L: two squares one way, then one square to the side. It is the only piece that can jump over others.' },
-  { fen: '8/8/8/8/3N4/8/8/8 w - - 0 1', marks: 'b3 b5 c2 c6 e2 e6 f3 f5'.split(' '), text: 'A useful trick: a knight always lands on the opposite colour. From a dark square it can only reach light squares.' },
+  { fen: '8/8/8/8/3N4/8/8/8 w - - 0 1', marks: 'b3 b5 c2 c6 e2 e6 f3 f5'.split(' '), text: 'A useful trick: a knight always lands on the opposite color. From a dark square it can only reach light squares.' },
   { fen: '8/8/8/8/8/8/5PPP/6N1 w - - 0 1', from: 'g1', stars: ['f3', 'd4', 'f5'], text: 'Collect every star with the knight. The pawns are not in its way.' }]);
 G('The rules', 'pawn', 'The pawn', 'Small but important', [
   { fen: '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1', marks: ['e3', 'e4'], text: 'Pawns move straight forward, one square at a time. On its very first move a pawn may go two squares. Pawns never move backwards.' },
@@ -51,10 +51,10 @@ G('King safety', 'checkmate', 'Checkmate', 'How to win', [
   { fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', mate: true, text: 'Give checkmate in one move.' },
   { fen: '7k/8/5K2/8/8/8/8/6Q1 w - - 0 1', mate: true, text: 'Give checkmate with the queen. Your king can protect her, so she may go right next to the enemy king.' }]);
 G('King safety', 'stalemate', 'Stalemate', 'The accidental draw', [
-  { fen: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1', text: 'It is black\'s turn. The king is not in check, but he has no legal move. That is [[stalemate]], and the game is a draw even though white is far ahead.' },
+  { fen: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1', text: 'It is Black\'s turn. The king is not in check, but he has no legal move. That is [[stalemate]], and the game is a draw even though White is far ahead.' },
   { fen: '7k/8/6K1/5Q2/8/8/8/8 w - - 0 1', mate: true, text: 'Win this game with checkmate. Be careful not to give stalemate.' }]);
 G('King safety', 'castling', 'Castling', 'Hide your king', [
-  { fen: 'r3k2r/pppq1ppp/2npbn2/2b1p3/2B1P3/2NPBN2/PPPQ1PPP/R3K2R w KQkq - 0 1', marks: ['e1', 'g1', 'h1', 'f1'], text: 'Castling is the only move with two pieces. The king moves two squares towards a rook, and the rook jumps to his other side. It tucks the king away and brings the rook into play.' },
+  { fen: 'r3k2r/pppq1ppp/2npbn2/2b1p3/2B1P3/2NPBN2/PPPQ1PPP/R3K2R w KQkq - 0 1', marks: ['e1', 'g1', 'h1', 'f1'], text: 'Castling is the only move with two pieces. The king moves two squares toward a rook, and the rook jumps to his other side. It tucks the king away and brings the rook into play.' },
   { fen: 'r3k2r/pppq1ppp/2npbn2/2b1p3/2B1P3/2NPBN2/PPPQ1PPP/R3K2R w KQkq - 0 1', text: 'You may castle only if:\n• The king and that rook have not moved yet\n• Nothing stands between them\n• The king is not in check, and does not pass through or land on an attacked square' },
   { fen: 'r3k2r/pppq1ppp/2npbn2/2b1p3/2B1P3/2NPBN2/PPPQ1PPP/R3K2R w KQkq - 0 1', accept: ['e1g1'], text: 'Castle kingside: move the king two squares to the right.' }]);
 G('King safety', 'enpassant', 'En passant', 'The strangest rule', [
@@ -65,7 +65,7 @@ G('King safety', 'draws', 'Other draws', 'When nobody wins', [
 G('Tactics', 'hanging', 'Free pieces', 'Spot what is unprotected', [
   { fen: '6k1/5ppp/8/3n4/8/8/3R1PPP/6K1 w - - 0 1', text: 'Most beginner games are decided by pieces left unprotected. These are called [[hanging piece|hanging pieces]]. On every turn, look at each enemy piece and ask: what protects it?' },
   { fen: '6k1/5ppp/8/3n4/8/8/3R1PPP/6K1 w - - 0 1', accept: ['d2d5'], text: 'One black piece has no protection. Take it.' },
-  { fen: '3r2k1/5ppp/2p5/3n4/8/8/3R1PPP/3R2K1 w - - 0 1', arrows: [['d2', 'd5'], ['c6', 'd5'], ['d8', 'd5']], text: 'When a piece is protected, count. You attack d5 twice and black defends it twice, so the first capture loses your rook for a knight. Also compare the values, not only the count.' }]);
+  { fen: '3r2k1/5ppp/2p5/3n4/8/8/3R1PPP/3R2K1 w - - 0 1', arrows: [['d2', 'd5'], ['c6', 'd5'], ['d8', 'd5']], text: 'When a piece is protected, count. You attack d5 twice and Black defends it twice, so the first capture loses your rook for a knight. Also compare the values, not only the count.' }]);
 G('Tactics', 'fork', 'The fork', 'Two targets at once', [
   { fen: 'r3k3/2N5/8/8/8/8/5PPP/6K1 b - - 0 1', arrows: [['c7', 'e8'], ['c7', 'a8']], text: 'A [[fork]] is one piece attacking two things at the same time. Your opponent can only save one of them. Knights are very good at this.' },
   { fen: 'r3k3/8/8/1N6/8/8/5PPP/6K1 w - - 0 1', accept: ['b5c7'], text: 'Find the knight move that attacks the king and the rook together.' },
@@ -78,7 +78,7 @@ G('Tactics', 'skewer', 'The skewer', 'A pin in reverse', [
   { fen: '8/8/8/4k2q/8/8/5PP1/R5K1 w - - 0 1', accept: ['a1a5'], text: 'The black king and queen are on the same row. Skewer them.' }]);
 G('Tactics', 'discovered', 'Discovered attack', 'Step aside', [
   { fen: '3qk3/8/8/8/8/3B4/5PPP/3R2K1 w - - 0 1', arrows: [['d1', 'd8']], text: 'Your bishop is standing in front of your rook. If it steps aside, the rook attacks the queen. That is a [[discovered attack]]. It is strongest when the piece that moves makes a threat of its own.' },
-  { fen: '3qk3/8/8/8/8/3B4/5PPP/3R2K1 w - - 0 1', accept: ['d3b5', 'd3g6'], text: 'Move the bishop with check, so black has no time to save the queen.' }]);
+  { fen: '3qk3/8/8/8/8/3B4/5PPP/3R2K1 w - - 0 1', accept: ['d3b5', 'd3g6'], text: 'Move the bishop with check, so Black has no time to save the queen.' }]);
 G('Tactics', 'defender', 'Remove the defender', 'Take away the support', [
   { fen: '6k1/5ppp/5n2/3b4/8/2B5/5PPP/3R2K1 w - - 0 1', arrows: [['f6', 'd5']], text: 'The bishop on d5 is only safe because the knight protects it. If that knight disappears, the bishop is free. This is called [[removing the defender]].' },
   { fen: '6k1/5ppp/5n2/3b4/8/2B5/5PPP/3R2K1 w - - 0 1', accept: ['c3f6'], text: 'Remove the defender.' }]);
@@ -86,7 +86,7 @@ G('Tactics', 'backrank', 'The back rank', 'Trapped behind pawns', [
   { fen: '3r2k1/5ppp/8/8/8/8/5PPP/3RR1K1 w - - 0 1', mate: true, text: 'A castled king can be trapped behind his own pawns. This is the [[back rank]] weakness. Finish the game in one move.' },
   { fen: '6k1/5ppp/8/8/8/7P/5PP1/R5K1 w - - 0 1', marks: ['h2'], text: 'To protect yourself, push a pawn in front of your king one square when you have time. It gives him a way out.' }]);
 G('Playing a game', 'opening', 'How to start', 'Three simple goals', [
-  { fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', marks: ['d4', 'e4', 'd5', 'e5'], text: 'First goal: take space in the centre. Pieces in the middle reach more squares, so a central pawn move is a good start.' },
+  { fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', marks: ['d4', 'e4', 'd5', 'e5'], text: 'First goal: take space in the center. Pieces in the middle reach more squares, so a central pawn move is a good start.' },
   { fen: 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4', text: 'Second goal: bring out your knights and bishops. Try not to move the same piece twice early on, and keep the queen at home at first, because she is easily chased.' },
   { fen: 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4', accept: ['e1g1'], text: 'Third goal: get your king safe. Castle now.' }]);
 G('Playing a game', 'thinking', 'How to think', 'A routine for every move', [
@@ -98,12 +98,12 @@ G('Playing a game', 'endgame', 'Finishing the game', 'King and rook', [
   { fen: '4k3/8/8/8/4P3/4K3/8/8 w - - 0 1', arrows: [['e3', 'd4']], text: 'With only pawns left, the king becomes a fighter. Walk him in front of your pawn to clear the road, instead of pushing the pawn alone.' }]);
 
 const GLOSSARY = {
-  'check': ['Check', 'The king is attacked. The player must get out of it straight away by capturing the attacker, blocking the line, or moving the king.'],
+  'check': ['Check', 'The king is attacked. The player must get out of it right away by capturing the attacker, blocking the line, or moving the king.'],
   'checkmate': ['Checkmate', 'The king is in check and there is no way to escape. The game is over.'],
   'stalemate': ['Stalemate', 'The player to move is not in check but has no legal move. The game is a draw.'],
   'fork': ['Fork', 'One piece attacks two or more things at once. Usually only one can be saved.'],
   'pin': ['Pin', 'A piece cannot move, or should not, because a more valuable piece behind it would be exposed.'],
-  'skewer': ['Skewer', 'Like a pin the other way round. The valuable piece is in front, and when it moves you take the one behind.'],
+  'skewer': ['Skewer', 'Like a pin the other way around. The valuable piece is in front, and when it moves you take the one behind.'],
   'discovered attack': ['Discovered attack', 'A piece moves out of the way and opens the line for another piece behind it.'],
   'double check': ['Double check', 'Two pieces give check at once. The king has to move, because you cannot capture or block both.'],
   'hanging piece': ['Hanging piece', 'A piece that can be taken for free, because nothing protects it.'],
@@ -141,7 +141,7 @@ const THEMES = [
   ['Deeper ideas', [
     ['sacrifice', 'Sacrifice', 'Give something to get more'],
     ['quietMove', 'Quiet move', 'Strong without check or capture'],
-    ['defensiveMove', 'Defence', 'Find the move that holds'],
+    ['defensiveMove', 'Defense', 'Find the move that holds'],
     ['promotion', 'Promotion', 'Turn a pawn into a queen', 'promotion'],
     ['endgame', 'Endgame', 'Few pieces, precise play', 'endgame'],
     ['zugzwang', 'Zugzwang', 'Every move makes it worse']]]

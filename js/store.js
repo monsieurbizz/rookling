@@ -24,8 +24,10 @@ function goodGame(g, over) {
     const q = new root.Chess.Position();
     for (const u of g.moves) { if (!UCI.test(u) || !q.moves().some(m => q.uci(m) === u)) return null; q.make(q.fromUci(u)); }
     const notes = {};
-    if (isObj(g.notes)) for (const k in g.notes) { const x = g.notes[k]; if (+k < g.moves.length && isObj(x) && typeof x.head === 'string' && Array.isArray(x.text)) notes[+k] = { head: x.head, text: x.text.map(String), reply: UCI.test(x.reply) ? x.reply : undefined, loss: num(x.loss, 0, 1e5, 0) }; }
+    if (isObj(g.notes)) for (const k in g.notes) { const x = g.notes[k]; if (+k < g.moves.length && isObj(x) && typeof x.head === 'string' && Array.isArray(x.text)) notes[+k] = { head: x.head, text: x.text.map(String), reply: UCI.test(x.reply) ? x.reply : undefined, loss: num(x.loss, 0, 1e5, 0), kind: /^\w+$/.test(x.kind) ? x.kind : undefined }; }
     const o = { bot: g.bot, you: g.you === -1 ? -1 : 1, moves: g.moves, notes };
+    const a = g.an, nums = (l, n) => Array.isArray(l) && l.length === n && l.every(x => Number.isFinite(x) && Math.abs(x) <= 1500);
+    if (over && isObj(a) && nums(a.ev, g.moves.length + 1) && nums(a.d, g.moves.length)) o.an = { ev: a.ev, d: a.d, op: String(a.op || '') };
     return over ? Object.assign(o, { result: ['win', 'loss', 'draw'].includes(g.result) ? g.result : 'draw', why: String(g.why || ''), when: num(g.when, 0, 9e12, 0) }) : Object.assign(o, { v: num(g.v, -1e5, 1e5, 0), undo: num(g.undo, 0, 1e4, 0), ok: num(g.ok, 0, 1e4, 0) });
   } catch (e) { return null; }
 }

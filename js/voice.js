@@ -132,7 +132,7 @@ const QUIET = /is thinking$|^Checking that move$/;
 let shown = null, before = [], timer = 0;
 function source() { const sh = document.querySelector('#sheet:not([hidden])>div'); return sh || document.querySelector('.panel,.report'); }
 function words(el) {
-  const c = el.cloneNode(true); c.querySelectorAll('button,.steps,.delta,.foot,textarea,.seg,input').forEach(x => x.remove());
+  const c = el.cloneNode(true); c.querySelectorAll('button,details,.adv,.steps,.delta,.foot,textarea,.seg,input').forEach(x => x.remove());
   return [...c.querySelectorAll('h2,h3,p')].flatMap(x => x.textContent.split('\n')).map(x => x.trim()).filter(Boolean).map(x => /[.!?:]$/.test(x) ? x : x + '.');
 }
 function follow() {

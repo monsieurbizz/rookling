@@ -52,10 +52,10 @@ function analyse(g, S, opt) {
 const TAG = { mate: 'finishing with checkmate', doubleCheck: 'giving a double check', fork: 'forks, where one piece attacks two things', skewer: 'skewers', discoveredAttack: 'discovered attacks', pin: 'pins', capturingDefender: 'removing a defender', sacrifice: 'sacrifices that work', promotion: 'promoting pawns', hangingPiece: 'picking up free pieces' };
 const ONE = { mate: 'Checkmate', doubleCheck: 'A double check', fork: 'A fork', skewer: 'A skewer', discoveredAttack: 'A discovered attack', pin: 'A pin', capturingDefender: 'Removing the defender', sacrifice: 'A sacrifice that worked', promotion: 'A promotion', hangingPiece: 'Winning material' };
 const SLIP = {
-  hangsMoved: { t: 'Landing squares', one: 'Once, a piece landed on a square where it could be taken. It happens to every player, and it is one of the quickest things to improve.', x: 'Now and then a piece lands on a square where it can be taken. It happens to every player, and it is one of the quickest things to improve.', d: 'Before you let go of a piece, ask: "Can anything take it there?"', go: 'theme/hangingPiece', b: 'Practise free pieces' },
+  hangsMoved: { t: 'Landing squares', one: 'Once, a piece landed on a square where it could be taken. It happens to every player, and it is one of the quickest things to improve.', x: 'Now and then a piece lands on a square where it can be taken. It happens to every player, and it is one of the quickest things to improve.', d: 'Before you let go of a piece, ask: "Can anything take it there?"', go: 'theme/hangingPiece', b: 'Practice free pieces' },
   losesOther: { t: 'The piece you were not looking at', x: 'You tend to concentrate on your own plan, and sometimes a different piece needs help at that moment. Having a plan is a good sign. This just adds one glance to it.', d: 'After your opponent moves, take one look around: "What is attacked now?"', go: 'lesson/thinking', b: 'Lesson: How to think' },
-  tactic: { t: 'Double attacks', one: 'One move gave your opponent a way to attack two things at once. These are hard to see, and learning to find them yourself is the best way to spot them coming.', x: 'Some moves gave your opponent a way to attack two things at once. These are hard to see, and learning to find them yourself is the best way to spot them coming.', d: 'Look for squares where one enemy piece could hit two of yours.', go: 'theme/fork', b: 'Practise forks' },
-  allowsMate: { t: 'Your king\'s safety', one: 'In one game your king ran short of space. That is very common, and a small habit fixes most of it.', x: 'A few games turned on your king being short of space. That is very common, and a small habit fixes most of it.', d: 'Before each move, check every way your opponent could give check.', go: 'theme/backRankMate', b: 'Practise back rank' },
+  tactic: { t: 'Double attacks', one: 'One move gave your opponent a way to attack two things at once. These are hard to see, and learning to find them yourself is the best way to spot them coming.', x: 'Some moves gave your opponent a way to attack two things at once. These are hard to see, and learning to find them yourself is the best way to spot them coming.', d: 'Look for squares where one enemy piece could hit two of yours.', go: 'theme/fork', b: 'Practice forks' },
+  allowsMate: { t: 'Your king\'s safety', one: 'In one game your king ran short of space. That is very common, and a small habit fixes most of it.', x: 'A few games turned on your king being short of space. That is very common, and a small habit fixes most of it.', d: 'Before each move, check every way your opponent could give check.', go: 'theme/backRankMate', b: 'Practice back rank' },
   missed: { t: 'Extra chances', x: 'Your moves were often fine, and there was something even better on the board. That is a nice problem to have.', d: 'When you see a good move, take a breath and look for one more.', go: 'solve', b: 'Solve puzzles' },
   stalemate: { t: 'Finishing off', x: 'You reached a winning position, and it ended as a draw. Getting there was the hard part.', d: 'When you are far ahead, check that your opponent still has a move.', go: 'lesson/stalemate', b: 'Lesson: Stalemate' }
 };
@@ -101,7 +101,7 @@ function report(games, themes, names) {
   if (!out.good.length) out.good.push('You keep showing up and trying hard positions. That is what makes players improve.');
   // slips, most frequent first
   for (const [k, x] of top(kinds).slice(0, 2)) out.work.push(Object.assign({ n: x }, SLIP[k], x === 1 && SLIP[k].one ? { x: SLIP[k].one } : {}, k === 'tactic' && tags.fork > 1 ? { x: 'You find forks well. The next step is spotting the ones your opponent has.' } : {}));
-  const weak = th.filter(x => x.r < .5).reverse()[0]; if (weak && out.work.length < 3) out.work.push({ t: names[weak.k], x: `This is the puzzle idea that asks the most of you at the moment. A short burst of practice helps more than you would expect.`, d: 'Five of these in a row is plenty for one day.', go: 'theme/' + weak.k, b: 'Practise it' });
+  const weak = th.filter(x => x.r < .5).reverse()[0]; if (weak && out.work.length < 3) out.work.push({ t: names[weak.k], x: `This is the puzzle idea that asks the most of you at the moment. A short burst of practice helps more than you would expect.`, d: 'Five of these in a row is plenty for one day.', go: 'theme/' + weak.k, b: 'Practice it' });
   // style
   if (n >= 2) {
     const z = { fwd: sum(G, g => g.fwd) / mv, tac: sum(G, g => sum(Object.values(g.tags), x => x) + g.chk * .5) / mv, trade: sum(G, g => g.trade) / mv };
@@ -116,7 +116,7 @@ function report(games, themes, names) {
     out.openings[side] = Object.values(m).sort((a, b) => b.n - a.n).slice(0, 4).map(x => ({ name: x.name, n: x.n, w: x.w, l: x.l, line: Object.keys(x.v).length === 1 && Object.values(x.v)[0] === x.n ? Object.keys(x.v)[0] : '' }));
   }
   if (n) {
-    const l = sum(G, g => g.ph[0][1]) / Math.max(1, sum(G, g => g.ph[0][0])); out.openings.note = n === 1 ? l < 25 ? 'In this game you came out of the opening in good shape.' : 'One tip for the first moves: bring out your pieces, then castle. There is nothing to memorise.' : l < 25 ? 'You come out of the opening in good shape most of the time.' : l < 55 ? 'You usually reach the middle of the game with everything to play for.' : 'The first moves are where a little practice would pay off soonest. You do not need to memorise anything: bring out your pieces, then castle.';
+    const l = sum(G, g => g.ph[0][1]) / Math.max(1, sum(G, g => g.ph[0][0])); out.openings.note = n === 1 ? l < 25 ? 'In this game you came out of the opening in good shape.' : 'One tip for the first moves: bring out your pieces, then castle. There is nothing to memorize.' : l < 25 ? 'You come out of the opening in good shape most of the time.' : l < 55 ? 'You usually reach the middle of the game with everything to play for.' : 'The first moves are where a little practice would pay off soonest. You do not need to memorize anything: bring out your pieces, then castle.';
     // habits, stated neutrally
     const q = G.filter(g => g.queen).length, cs = G.filter(g => g.castle), dv = sum(G, g => g.dev) / n;
     const long = G.filter(g => g.n >= 10);
@@ -136,6 +136,6 @@ function report(games, themes, names) {
   mixed.concat(bs.filter(x => !mixed.includes(x))).slice(0, 3).forEach(x => pushM(x[0], x[1], 'good')); sl.forEach(x => pushM(x[0], x[1], 'learn'));
   return out;
 }
-const api = { loadBook, opening, analyse, report, KEEP };
+const api = { loadBook, opening, analyse, report, KEEP, SLIP };
 if (node) module.exports = api; else root.Profile = api;
 })(typeof self !== 'undefined' ? self : this);

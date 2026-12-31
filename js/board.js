@@ -15,7 +15,7 @@ class Board {
   at(e) { const b = this.el.getBoundingClientRect(), x = Math.floor((e.clientX - b.left) / b.width * 8), y = Math.floor((e.clientY - b.top) / b.height * 8); if (x < 0 || y < 0 || x > 7 || y > 7) return -1; return this.flip ? y * 16 + 7 - x : (7 - y) * 16 + x; }
   img(p) { return `url(pieces/${root.Store.S.set.pieces}/${p > 0 ? 'w' : 'b'}${LET[Math.abs(p)]}.svg)`; }
   tr(n, s) { const [x, y] = this.xy(s); n.style.transform = `translate(${x * 100}%,${y * 100}%)`; }
-  /* Show a position straight away, without animation. */
+  /* Show a position right away, without animation. */
   set(fen, flip) {
     this.pos = new C.Position(fen);
     if (flip !== undefined) this.flip = flip;
